@@ -129,6 +129,7 @@ avaliação live ~90 min/run.
 | Nenhum λ cumpre o SLA (H2 falha) | reportar fronteira de inviabilidade; subir τ_SLA gradualmente e documentar |
 | Grade λ saturada (todos em λ=10 sem violação) | refinamento λ ∈ {7,5; 8,5; 9; 9,5} (A2 adaptativo só se necessário) |
 | SIGSEGVs SACK recorrerem na campanha | protocolo gdb batch; runs reportados, nunca ocultos |
+| **OOM com múltiplos workers** (ocorrido 29/10: 6 evals ≈ 14 GB derrubaram a máquina) | **máx. 3 simulações simultâneas** com o ZCode ativo (3 × ~2,3 GB + SO; swap de apenas 512 MB); campanhas longas rodam com runner `setsid`/`nohup` detached, que sobrevive a quedas do cliente; lote de 6 evals ≈ 2 lotes de 3 (~3,5 h) |
 | Vazão com ±20 pp de ruído | 5 seeds + IC95; nenhuma conclusão single-seed (regra do `RELATORIO` §3.3) |
 | Dataset Tier M não cobrir ações de colapso para o CMDP punir | mistura `random-seconds` (já no plano) + relatório de cobertura de ações |
 | Comparação injusta com o artigo | contrato §2: B2 corrigido é o baseline que compete; B1 só quantifica o viés |

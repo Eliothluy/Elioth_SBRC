@@ -167,7 +167,64 @@ cd ns-3-mmwave-oran
   validate pipeline/scale, not the paper. Real-run artifacts are in
   `examples/output/real_runs/`.
 
-## Reference DRL implementation
+## Our proposals and comparison baselines (the paper's contribution)
+
+The article's contribution is a triangle: two reimplemented base papers vs our
+two proposals, everything on real ns-3 runs, results in **isolated folders**.
+
+**Base papers under comparison (result folders):**
+
+- **#1 Bordin et al., CCNC 2025** (DOI 10.1109/CCNC54725.2025.10976108) — DRL
+  offline with Eq. (2) → `examples/output/paper_bordin/` (symlinks to the 34/40
+  baseline campaign, Tabela-I trainings seed 0 with measured CPU cost, and the
+  seed-555 live evals; see `docs/plano_tecnico/eval_tabela_i_s0_resultado.md` —
+  with the 2,079-transition dataset all six agents degenerate into behavior
+  cloning / always-ON, which is why the Tier M dataset campaign is a hard
+  prerequisite for any agent claim).
+- **#2 BEAM, NOMS 2026** (DOI 10.1109/NOMS69089.2026.11668143) — multi-agent
+  two-armed bandits. Faithfully reimplemented in `src/nsoran/drl/beam.py`
+  (incremental mean update 1/n, decaying ε-greedy 1→0.05 over 1000 epochs,
+  reward Eq. 4 with weights 0.51/0.19/0.20/0.10 — identical to Table I PPO-1,
+  so only the learner differs from base #1). Driver `examples/beam_run.py`;
+  campaign `scripts/run_beam_campaign.py` (persistent `bandit_state.json`:
+  sequential training episodes, then greedy frozen evaluation on 5 seeds) →
+  `examples/output/paper_beam/`. Documented adaptations (scenario 63 UEs/10 s,
+  Θ scaled by 1/2, quantile normalization from `reward_calibration_d1d3`):
+  `experiment-configs/base_papers_plan.md` §BEAM-A.
+
+**Proposal 1 — CMDP (DRL + SLA in the objective), hypothesis H2.** Constrained
+offline RL: Lagrangian grid λ ∈ {0; 0.5; 1; 2; 5; 10} with frozen dual
+(`--qos-lambda-lr 0`, λ_max 10, τ_SLA 53,680 bytes/indication) on top of the
+IQL agents; design audited adversarially in `docs/plano_tecnico/cmdp_design.md`
+(Rev. 1, adjustments A1–A5 — the naive 1:1 dual diverges offline:
+c̄_D 0.0757 > δ 0.05 saturates λ at ~388k steps). Implemented behind flags:
+`--cmdp-mode/--qos-*` in the agent wrappers; grid runner
+`scripts/run_cmdp_lambda_grid.py`; acceptance: ΔE ≥ +10% with ΔThr ≥ −10% and
+RLF ≤ 2 (IC95, 5 eval seeds, ≥2 train seeds) — otherwise the deliverable is
+the infeasibility frontier. Open gap: `constraint_mode=barrier` (soft SLA
+gate, Eq. 5.1′) is designed but not wired into training yet.
+
+**Proposal 2 — clef-flash (foundation policy zero-shot with SLA in the
+prompt), hypothesis H7.** `Cloudflare/clef-flash` (HF, Apache-2.0): decision
+model (Qwen3.5-9B fine-tune) that maps a JSON state + typed question schema to
+probabilities over all options in one pass — a `choice` question with the 128
+actions is literally our `Discrete(128)`. Two arms, no training, **does not
+depend on Tier M**: `nosla` (zero-shot) and `sla` (same prompt plus the SLA
+instruction); acceptance: the `sla` arm stays in the viable region
+(ΔThr ≥ −10%) — evidence that the QoS information is in the state and what was
+missing was the objective. Runs in a **dedicated venv** (`.venv-clef`), 4-bit
+quantized to fit the GTX 1660 (6 GB); fallback if the joint-schema head does
+not survive quantization: Qwen3.5-9B base with the same protocol. Plan:
+`experiment-configs/proposals_plan.md`.
+
+**Campaign rules (hard-learned):** at most **3 concurrent ns-3 simulations**
+with the ZCode client active (an OOM at 6 workers killed everything on 29/10;
+machine has 15 GB RAM + 512 MB swap, each sim grows to ~2.3 GB); long campaigns
+run via detached `setsid`/`nohup` runners so they survive client crashes;
+results are aggregated only by `examples/compare_runs.py` (model D1 watts +
+PDCP latency p95 — `DRB.PdcpSduDelayDl` from `cu-up-cell-*.txt`, 6,237 samples
+per complete run).
+
 
 ### The example scripts (`ns-o-ran-gym/examples/`)
 
