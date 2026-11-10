@@ -111,13 +111,32 @@ Diagnosing Reward Hacking and Enforcing QoS\\ via Constrained Offline RL}
   {\footnotesize No artigo base: $\gamma = EC \cdot P_{tx}$ \'e uma
   \textbf{contagem de transport blocks} ($P_{tx}{=}1$) e a QoS (vaz\~ao, RLF)
   aparece apenas na \emph{avalia\c{c}\~ao} --- \textbf{nunca no treino}.}
+  \vspace{1mm}
+  \begin{beamercolorbox}[wd=\textwidth,sep=2pt]{block body alerted}
+    \scriptsize
+    \textbf{O problema, em tr\^es falhas provadas em runs reais:}\quad
+    \textcolor{alertred}{\textbf{F1}} economia ilusória: $E/\text{thr}$ piora em
+    100\% dos baselines; 1 pp de energia custa 1,6--2,9 pp de vazão.\quad
+    \textcolor{alertred}{\textbf{F2}} ótimo degenerado: a Random é o ótimo da
+    Eq.~(2) em 5/6 pesos; o BEAM aprende a \emph{nunca dormir}.\quad
+    \textcolor{alertred}{\textbf{F3}} zero garantia de serviço: o sleep
+    irrestrito desestabiliza até a pilha de protocolos.\\[1pt]
+    \centering
+    \textbf{Pergunta de pesquisa:} \emph{quanto é possível economizar
+    \textbf{sem violar um piso de serviço explícito} ($\rho \ge \tau_{\text{SLA}}$,
+    RLF $\le \kappa$, latência p95 $\le$ limite) --- e como treinar isso
+    \textbf{offline}, com a restrição no objetivo, valendo por construção?}
+  \end{beamercolorbox}
 \end{frame}
 % [SPEAKER NOTE]: Abrir com a analogia da loja: "fechar a loja economiza a
 % conta de luz, mas ninguém publica isso como eficiência energética." O
 % diagrama é o ciclo vicioso do artigo: a ação livre derruba tráfego, o proxy
 % de energia cai junto (porque É tráfego), o reward paga — e o agente aprende
-% a desligar mais. Se o orientador pedir evidência: o proxy é contagem de
-% transport blocks, está na Eq. (1) e no código (es_env.py).
+% a desligar mais. Depois nomeie as três falhas devagar — F1, F2, F3 — porque
+% ELA são o problema do artigo: "não é que os artigos tenham agentes fracos;
+% é que a formulação não pode responder a pergunta do operador: quanto poupar
+% sem quebrar o serviço?" A pergunta de pesquisa em destaque é o contrato do
+% paper — cada figura e tabela daqui responde um pedaço dela.
 
 % ========================================================================
 % SLIDE 3 -- A DESCOBERTA EM 3 PASSOS (numeros grandes)

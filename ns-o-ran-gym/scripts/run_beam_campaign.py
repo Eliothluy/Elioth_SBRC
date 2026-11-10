@@ -26,7 +26,7 @@ PYTHON = REPO / ".venv" / "bin" / "python"
 
 
 def train_command(args: argparse.Namespace) -> list[str]:
-    return [
+    command = [
         str(PYTHON), "examples/beam_run.py",
         "--mode", "train",
         "--episodes", str(args.train_episodes),
@@ -36,10 +36,13 @@ def train_command(args: argparse.Namespace) -> list[str]:
         "--ns3_path", args.ns3_path,
         "--output_folder", str(Path(args.output_root) / "train"),
     ]
+    if args.skip_build:
+        command.append("--skip-build")
+    return command
 
 
 def eval_command(args: argparse.Namespace, seed: int) -> list[str]:
-    return [
+    command = [
         str(PYTHON), "examples/beam_run.py",
         "--mode", "eval",
         "--episodes", "1",
@@ -49,6 +52,9 @@ def eval_command(args: argparse.Namespace, seed: int) -> list[str]:
         "--ns3_path", args.ns3_path,
         "--output_folder", str(Path(args.output_root) / "eval"),
     ]
+    if args.skip_build:
+        command.append("--skip-build")
+    return command
 
 
 def main() -> int:
@@ -64,6 +70,12 @@ def main() -> int:
                         help="Default: <output-root>/bandit_state.json")
     parser.add_argument("--workers", type=int, default=3,
                         help="Concurrent ns-3 simulations in the eval phase.")
+    parser.add_argument("--skip-build", action="store_true",
+                        help="Pass --skip-build to every beam_run.py invocation: "
+                             "reuse the current ns-3 build (the CMake configure "
+                             "step is not concurrency safe — three evals started "
+                             "at once crashed on 03/11 while running ./ns3 "
+                             "configure simultaneously).")
     parser.add_argument(
         "--config",
         default="src/environments/scenario_configurations/paper_es_use_case.json",

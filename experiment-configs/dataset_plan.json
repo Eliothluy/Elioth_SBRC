@@ -1,13 +1,13 @@
 {
   "experiment": "dataset_tierM",
-  "purpose": "Coletar 400 runs de comportamento para treino offline (13% da escala do artigo).",
+  "purpose": "Coletar comportamento para treino offline: 400 runs uniformes (Tier M original) + 108 runs com posicionamento nao uniforme xi in {1,2,3} do paper (Sec. V-C: cada variante de heuristica associada a posicionamento uniforme E nao uniforme para treino; testes so uniforme). Total 508 runs (~17% da escala do artigo).",
   "scenario_config": "src/environments/scenario_configurations/paper_es_use_case.json",
   "scenario_sha256": "3def717c0f34ac609aad8cddcd3886282f266262931dd95ffd1dad792e83f2e8",
   "ns3_path": "../ns-3-mmwave-oran",
-  "runs_total": 400,
-  "expected_transitions": 39600,
+  "runs_total": 508,
+  "expected_transitions": 50292,
   "paper_scale_transitions": 300000,
-  "fraction_of_paper_scale": 0.132,
+  "fraction_of_paper_scale": 0.168,
   "behavior_policies": [
     {
       "name": "keep",
@@ -33,24 +33,9 @@
       "runs": 75,
       "seed_start": 4000,
       "tuples": [
-        [
-          4,
-          2,
-          0,
-          1
-        ],
-        [
-          3,
-          2,
-          0,
-          2
-        ],
-        [
-          2,
-          2,
-          0,
-          3
-        ]
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
       ],
       "runs_per_tuple": 25
     },
@@ -60,32 +45,152 @@
       "runs": 75,
       "seed_start": 5000,
       "tuples": [
-        [
-          4,
-          2,
-          0,
-          1
-        ],
-        [
-          3,
-          2,
-          0,
-          2
-        ],
-        [
-          2,
-          2,
-          0,
-          3
-        ]
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
       ],
       "runs_per_tuple": 25
+    },
+    {
+      "name": "keep_xi1",
+      "policy": "keep",
+      "runs": 4,
+      "seed_start": 1100,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi1.json"
+    },
+    {
+      "name": "keep_xi2",
+      "policy": "keep",
+      "runs": 4,
+      "seed_start": 1104,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi2.json"
+    },
+    {
+      "name": "keep_xi3",
+      "policy": "keep",
+      "runs": 4,
+      "seed_start": 1108,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi3.json"
+    },
+    {
+      "name": "random_xi1",
+      "policy": "random",
+      "runs": 4,
+      "seed_start": 2200,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi1.json"
+    },
+    {
+      "name": "random_xi2",
+      "policy": "random",
+      "runs": 4,
+      "seed_start": 2204,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi2.json"
+    },
+    {
+      "name": "random_xi3",
+      "policy": "random",
+      "runs": 4,
+      "seed_start": 2208,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi3.json"
+    },
+    {
+      "name": "random-seconds_xi1",
+      "policy": "random-seconds",
+      "runs": 4,
+      "seed_start": 3200,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi1.json"
+    },
+    {
+      "name": "random-seconds_xi2",
+      "policy": "random-seconds",
+      "runs": 4,
+      "seed_start": 3204,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi2.json"
+    },
+    {
+      "name": "random-seconds_xi3",
+      "policy": "random-seconds",
+      "runs": 4,
+      "seed_start": 3208,
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi3.json"
+    },
+    {
+      "name": "static_xi1",
+      "policy": "static",
+      "runs": 12,
+      "seed_start": 4100,
+      "tuples": [
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
+      ],
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi1.json"
+    },
+    {
+      "name": "static_xi2",
+      "policy": "static",
+      "runs": 12,
+      "seed_start": 4112,
+      "tuples": [
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
+      ],
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi2.json"
+    },
+    {
+      "name": "static_xi3",
+      "policy": "static",
+      "runs": 12,
+      "seed_start": 4124,
+      "tuples": [
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
+      ],
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi3.json"
+    },
+    {
+      "name": "dynamic_xi1",
+      "policy": "dynamic",
+      "runs": 12,
+      "seed_start": 5100,
+      "tuples": [
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
+      ],
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi1.json"
+    },
+    {
+      "name": "dynamic_xi2",
+      "policy": "dynamic",
+      "runs": 12,
+      "seed_start": 5112,
+      "tuples": [
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
+      ],
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi2.json"
+    },
+    {
+      "name": "dynamic_xi3",
+      "policy": "dynamic",
+      "runs": 12,
+      "seed_start": 5124,
+      "tuples": [
+        [4, 2, 0, 1],
+        [3, 2, 0, 2],
+        [2, 2, 0, 3]
+      ],
+      "config": "src/environments/scenario_configurations/paper_es_use_case_xi3.json"
     }
   ],
-  "workers": 6,
-  "estimated_wall_hours": 520,
-  "disk_gb": 94,
-  "command": ".venv/bin/python scripts/collect_dataset_campaign.py --config src/environments/scenario_configurations/paper_es_use_case.json --ns3-path ../ns-3-mmwave-oran --output-dir examples/output/dataset_runs --plan experiment-configs/dataset_plan.json --workers 6",
-  "note": "collect_dataset_campaign.py precisa ser criado; nao existe hoje.",
-  "acceptance": ">=380/400 runs ok, manifest with seed and command per run, all 5 behavior policies covered"
+  "workers": 3,
+  "estimated_wall_hours": 660,
+  "disk_gb": 118,
+  "command": ".venv/bin/python scripts/collect_dataset_campaign.py --ns3-path ../ns-3-mmwave-oran --output-dir examples/output/dataset_runs --plan experiment-configs/dataset_plan.json --workers 3",
+  "note": "collect_dataset_campaign.py suporta a chave 'config' por entrada (variantes xi). Retomavel em ambas as fases. xi = nBsNoUesAlloc no ns-3 (gNBs excluidos do posicionamento de UEs, Sec. V-C do paper: cada variante de heuristica associada a posicionamento uniforme E nao uniforme para treino).",
+  "acceptance": ">=485/508 runs ok, manifest com seed, config e comando por run, todas as politicas e todos os posicionamentos {uniforme,1,2,3} cobertos"
 }

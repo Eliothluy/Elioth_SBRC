@@ -126,9 +126,16 @@ cd ns-3-mmwave-oran
   --indicationPeriodicity=0.1 --heuristicType=3 --e2nrEnabled=1"
 ```
 
-- Do **not** pass `--nBsNoUesAlloc` for the paper scenario: it excludes gNBs from the
-  UE positioning, while the paper puts 9 UEs on each of the 7 gNBs (63 UEs).
-  `paper_es_use_case.json` therefore leaves it out.
+- Do **not** pass `--nBsNoUesAlloc` for the *test* scenario: it excludes gNBs from the
+  UE positioning, while the paper evaluates with uniform positioning (9 UEs on each of
+  the 7 gNBs). `paper_es_use_case.json` therefore leaves it out. **For the training
+  dataset it is required**: the paper (§V-C) trains each heuristic variant on BOTH
+  uniform and non-uniform positioning (ξ = `nBsNoUesAlloc` ∈ {1,2,3}) — the
+  `paper_es_use_case_xi{1,2,3}.json` variants exist for that. Note: the paper text
+  says the uniform disc is "centered in the eNB position", which contradicts its own
+  ξ mechanism (there is no per-gNB region to exclude in a single central disc); the
+  fork implements the coherent reading — a disc of radius ISD around each remaining
+  gNB, UEs split evenly (documented at `scenario-three.cc:828`).
 
 - The default profile is built (`build/`, not `build/optimized/`).
   `EnergySavingEnv(..., optimized=True)` expects `build/optimized/`; keep
@@ -166,6 +173,41 @@ cd ns-3-mmwave-oran
 - `examples/paper_runs/dataset_paper_scale_300k.npz` is **synthetic**; its results
   validate pipeline/scale, not the paper. Real-run artifacts are in
   `examples/output/real_runs/`.
+
+## The research problem (the paper's central claim — lead with this everywhere)
+
+**Problem.** State-of-the-art O-RAN cell-sleep control (Bordin CCNC 2025; BEAM
+NOMS 2026) formulates energy saving as scalar **reward maximization where QoS
+appears only as weighted penalty terms — never as a constraint**. Proved on
+real ns-3 runs, this produces three failures:
+
+- **F1 — illusory savings.** Reported "energy savings" are undelivered traffic:
+  E/thr worsens in 100% of baselines (Random = 1.98× Joules/bit); every energy
+  point costs 1.6–2.9 throughput points (no point, real or published, beats the
+  1:1 diagonal).
+- **F2 — degenerate optimum (structural reward hacking).** The worst policy —
+  Random, −59% throughput, RLF max 48 — is the mathematical optimum of Eq. (2)
+  in 5/6 published weight sets, because the dominant term (`bs_on`, 40–89.7% of
+  negative mass) is a *state* variable, not performance. BEAM's opposite
+  structure yields the mirrored symptom: with the faithful full ε-schedule the
+  greedy optimum learned is **never sleep** (all-ON, exact Always-On replica) —
+  zero savings.
+- **F3 — no service guarantee.** No formulation answers the operator's
+  operational question; QoS is evaluation-only, and unrestricted sleep
+  destabilized the ns-3 protocol stack itself (6/40 crashed runs, 100% in
+  sleep policies).
+
+**Research question.** *How much energy can be saved **without violating an
+explicit service floor** (throughput ≥ τ_SLA, RLF ≤ κ, p95 latency ≤ bound) —
+and how to train that **offline**, on real data, so the constraint holds **by
+construction** rather than by weight luck?*
+
+**Our thesis.** Reformulate as a **CMDP** — the constraint lives in the
+*objective* (Lagrangian grid λ drawing the energy×QoS frontier) over genuine
+offline RL — and prove with the zero-shot foundation-policy probe
+(clef-flash ± SLA in the prompt) that **the QoS information is already in the
+state; what was missing was the objective**. Diagnosis (F1–F3, audit D1–D4,
+SLA-floored Pareto) + solution = one unified paper.
 
 ## Our proposals and comparison baselines (the paper's contribution)
 

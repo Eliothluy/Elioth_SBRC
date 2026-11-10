@@ -1,0 +1,4 @@
+/mnt/legitbet/elioth_sbrc/ns-o-ran-gym/.venv-clef/lib/python3.11/site-packages/huggingface_hub/constants.py:302: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.
+  warnings.warn(
+Fetching 19 files:   0%|          | 0/19 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 19 files:  26%|██▋       | 5/19 [00:00<00:01,  7.95it/s]Fetching 19 files:  42%|████▏     | 8/19 [00:00<00:00, 11.93it/s]Fetching 19 files:  68%|██████▊   | 13/19 [00:01<00:00,  9.42it/s]Fetching 19 files:  79%|███████▉  | 15/19 [00:10<00:04,  1.10s/it]

@@ -21,11 +21,11 @@ dataset de 2.079 transições, registrada em
 
 | Passo | Comando/estado | Custo | Saída |
 |---|---|---|---|
-| 1. Rerun dos 6 crashes → 40/40 | `run_paper_baselines.py --only <jobs 5,6,18,26,38,39> --force` (3 workers, detached) | ~9 h | `paper_bordin/real_runs/` |
+| 1. Rerun dos 6 crashes → 40/40 | **Lançado 04/11/2026 como etapa 3 do chain** `examples/output/chain_base_papers.sh` (`run_paper_baselines.py --only dynamic_2_2_0_3_seed555 dynamic_2_2_0_3_seed556 static_2_2_0_3_seed556 static_4_2_0_1_seed558 static_4_2_0_1_seed559 dynamic_4_2_0_1_seed558 --force`, 3 workers; log `examples/output/real_runs/rerun_crashes.log`) — roda após o BEAM terminar (encadeado, nunca em paralelo) | ~3–4 h | `real_runs/manifest.json` 40/40 |
 | 2. Re-conversão do dataset 40/40 | `collect_real_dataset.py --runs-dir ... ` + `fit_reward_calibration.py` antes | minutos | `paper_bordin/dataset_40runs.npz` |
-| 3. Tier M (pré-requisito dos agentes) | `collect_dataset_campaign.py --workers 3` (detached) | ~7 dias | `examples/output/dataset_runs/` |
-| 4. Retreino Tabela I × 3 seeds | runner `tabela_i` estendido (seed 0 pronto) | ~40 CPU-h | `paper_bordin/training/` |
-| 5. Avaliação live 6 agentes × 5 eval seeds | `ppo_N.py --eval-only --model ...` (3 workers, detached) | ~39 h | `paper_bordin/eval/` |
+| 3. Tier M (pré-requisito dos agentes) | **AGUARDA APROVAÇÃO DO USUÁRIO** (7 dias de máquina exclusiva). Comando pronto: `collect_dataset_campaign.py --workers 3` (detached) | ~7 dias | `examples/output/dataset_runs/` |
+| 4. Retreino Tabela I × 3 seeds | runner `tabela_i` estendido (seed 0 pronto) — depende do Tier M | ~40 CPU-h | `paper_bordin/training/` |
+| 5. Avaliação live 6 agentes × 5 eval seeds | `ppo_N.py --eval-only --model ...` (3 workers, detached) — depende do Tier M | ~39 h | `paper_bordin/eval/` |
 
 ## 2. Artigo base #2 — BEAM (implementado nesta data)
 
@@ -56,13 +56,36 @@ família de normalização; só muda o aprendiz).
 
 | Passo | Comando | Custo | Saída |
 |---|---|---|---|
-| 1. Treino online (5 episódios, seeds 700–704) | `scripts/run_beam_campaign.py --train-episodes 5` (sequencial, detached) | ~7,5 h | `paper_beam/train/` + `bandit_state.json` |
-| 2. Avaliação greedy (5 seeds 555–559) | idem (fase eval, 3 workers) | ~3 h | `paper_beam/eval/` |
+| 1. Treino online (5 episódios, seeds 700–704) | **FEITO 03/11/2026** (`run_beam_campaign.py`, detached): 5/5 episódios × 99 steps, exit 0, wall 19.448 s (~65 min/episódio) | ~5,4 h | `paper_beam/train/` + `bandit_state.json` (495 epochs de aprendizagem) |
+| 2. Avaliação greedy (5 seeds 555–559) | **4/5 feitas 03/11** (seeds 557 morreu numa corrida de `./ns3 configure` entre os 3 workers simultâneos — correção: flag `--skip-build` em `beam_run.py`/`run_beam_campaign.py`). Checkpoint preservado em `paper_beam/eval_eps495/`; resultado agregado em `paper_beam/RESULTS_intermediate.md` (política greedy = tudo ON, ΔE = ΔThr = 0%). **Evals finais (5 seeds) lançadas como etapa 2 do chain de 04/11**, com o bandit ≥1000 epochs | ~2,5 h | `paper_beam/eval/` |
 | 3. Agregação | `compare_runs.py` (D1 watts + latência) | minutos | linha BEAM na Tabela III + ponto no Pareto |
 
-Se 5 episódios de treino deixarem ε ainda alto (>0,05 no fim → epoch ≈ 495 <
-1000), estender com `--skip-train`-invertido (mais um bloco `--mode train`);
-o estado persiste. Orçamento teto recomendado: 10 episódios de treino (~15 h).
+### Decisão de fidelidade do ε-schedule (1000 epochs), registrada em 04/11/2026
+
+O schedule do BEAM decai ε = 1 → 0,05 em **1000 epochs de aprendizagem** (decisões
+por célula). Dois problemas de contabilidade foram identificados e tratados:
+
+1. **Treino incompleto:** os 5 episódios de 03/11 somam apenas 495 epochs
+   (ε residual ≈ 0,23) — o treino foi estendido com mais 6 episódios
+   (seeds 705–710) para atingir 495 + 594 = **1089 ≥ 1000 epochs** (ε no piso
+   0,05 antes do fim do bloco).
+2. **Contaminação do contador:** `BeamBandit.act()` avança `epoch` também em
+   modo eval e `beam_run.py` salva o estado após episódios de avaliação — as
+   4 evals de 03/11 inflaram o `epoch` de 495 para 693 sem nenhuma atualização
+   de μ (a avaliação é greedy, ε não a afeta). **Decisão:** o epoch do schedule
+   conta somente epochs *de aprendizagem* = soma dos counts por célula; o
+   `chain_base_papers.sh` corrige o `bandit_state.json` (backup em
+   `bandit_state.json.epoch693.bak`) antes do treino e depois das evals. O
+   comportamento do código não foi alterado (o teste
+   `test_greedy_eval_follows_argmax_without_updates` documenta o avanço em eval;
+   como ε não afeta ações greedy, a correção é apenas de contabilidade do
+   schedule).
+
+Chain único desanexado (`examples/output/chain_base_papers.sh`, lançado
+04/11/2026 15:32, log `examples/output/chain_logs/chain.log`): etapa 1 = treino
+705–710 (~6,5 h) → etapa 2 = 5 evals greedy 3 workers (~2,5 h) → etapa 3 = rerun
+dos 6 crashes do Bordin (~3–4 h). Orçamento teto de treino do BEAM respeitado:
+11 episódios no total (~12 h), dentro dos 10–15 h recomendados.
 
 ## 3. Regras transversais
 
@@ -77,12 +100,19 @@ o estado persiste. Orçamento teto recomendado: 10 episódios de treino (~15 h).
 
 ## 4. Sequência de execução recomendada (a partir de hoje)
 
-1. **BEAM treino** (disparado hoje, detached) → BEAM avaliação amanhã (~10,5 h
-   de máquina no total) — fecha o braço #2 sem depender do Tier M.
-2. Rerun dos 6 crashes (Bordin #1, ~9 h, detached).
-3. Tier M (7 dias) — em paralelo nada mais roda na máquina.
-4. Retreino Bordin 3 seeds + avaliações live (~2 dias).
-5. Grade CMDP + avaliações (plano `comparison_plan.md`).
+1. **BEAM treino** — FEITO 03/11 (5 episódios); **completado 04/11** com o bloco
+   705–710 até ≥1000 epochs (decisão de fidelidade na §2).
+2. **BEAM avaliação** — checkpoint 4/5 seeds agregado em
+   `paper_beam/RESULTS_intermediate.md` (bandit 495 epochs: política greedy =
+   tudo ON, ΔE = ΔThr = 0% vs. Always-On); evals finais no chain de 04/11.
+3. Rerun dos 6 crashes (Bordin #1) — encadeado como etapa 3 do mesmo chain
+   (nunca em paralelo com o BEAM).
+4. Tier M (7 dias) — **aguarda aprovação do usuário**; enquanto roda, nada mais
+   na máquina.
+5. Retreino Bordin 3 seeds + avaliações live (~2 dias) — depende do Tier M.
+6. Grade CMDP + avaliações (plano `comparison_plan.md`).
+
+Estado vivo e PIDs: `docs/plano_tecnico/base_papers_status.md`.
 
 ## 5. Critérios de aceitação
 

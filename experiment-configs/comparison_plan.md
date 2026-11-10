@@ -16,6 +16,7 @@ na fronteira energia–vazão–RLF?*
 |---|---|---|
 | H1 | Os agentes da Eq. (2) sem restrição caem na zona de colapso | ΔThr ≤ −20% para ≥ 4 dos 6 agentes, mesmo com reward calibrado (D3) |
 | H2 | CMDP pousa na região viável alta | ∃ λ da grade com ΔE ≥ +10% e ΔThr ≥ −10% e RLF máx ≤ 2 (IC95, 5 seeds) |
+| H2b | O piso δ do SLA desloca a fronteira de forma previsível | δ ∈ {0,7; 0,8; 0,9} (fundamentação: `sla_grounding.md` — forma de PPO-EPO Eq. 13, primário δ=0,9) monotonicamente troca energia por vazão |
 | H3 | O algoritmo importa quando o dataset é fraco | BC-replay < IQL ≈ CQL em avaliação live com dataset Tier S; a diferença estreita no Tier M |
 | H4 | Economia sem QoS é tráfego não entregue | Nos pontos dos agentes da Eq. (2): E/thr > 1 e ΔThr < −ΔE (mesma diagonal 1:1 dos baselines) |
 | H5 | O custo computacional do offline é desprezível vs. simulação | treino ≤ 1 CPU-h/agente vs. ≥ 1,3 h-máquina por avaliação live (já medido: 0,63–0,71 CPU-h) |
@@ -89,6 +90,17 @@ com IC cobrindo zero.
 | 3 | Tier M (400 runs, `collect_dataset_campaign.py` a criar) | ~39.600 | comparação final (N/d ≈ 57 com compact70) |
 
 ## 6. Execução, orçamento e comandos
+
+> **Status 05/11:** Tier M RODANDO (3 sims, ETA ~12/11). **C1 (grade CMDP)
+> LANÇADA em paralelo** — treino offline é CPU-only (~330 MB/job, zero ns-3),
+> não consome o orçamento de sims: dataset re-convertido do 37/40
+> (`baselines_dataset_37runs.npz`, 4.983 transições, calibração fresh
+> `reward_calibration_37runs.npz`); smoke validou o acoplamento QoS
+> (λ congelado, τ_SLA 53.680) e a regra A1 automática: **feasible_fraction
+> 0,529 — 47% das transições do dataset violam o SLA** (a restrição é
+> significativa). Grade: 18 treinos (λ ∈ {0; 0,5; 1; 2; 5; 10} × seeds 0-2),
+> 2 workers, log `training/cmdp_grid_37runs.log`, ETA ~2 h. **C4 (evals live
+> dos top-2λ) espera o Tier M** (precisa de sims).
 
 | # | Passo | Máquina (6 workers) | Comando/gap |
 |---|---|---|---|

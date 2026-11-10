@@ -73,6 +73,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--bandit-seed", type=int, default=0, help="RNG seed of the bandit sampler."
     )
     parser.add_argument("--optimized", action="store_true")
+    parser.add_argument(
+        "--skip-build", action="store_true",
+        help="Reuse the current ns-3 build: skip the (not concurrency safe) "
+             "CMake configure/build step, like energy_saving.py --skip-build. "
+             "Parallel campaigns must build once and then pass this flag.",
+    )
     return parser
 
 
@@ -97,6 +103,7 @@ def main(argv=None) -> int:
         scenario_configuration=scenario_configuration,
         output_folder=args.output_folder,
         optimized=args.optimized,
+        skip_build=args.skip_build,
     )
 
     out_root = Path(args.output_folder)
