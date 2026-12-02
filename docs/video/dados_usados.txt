@@ -1,0 +1,4 @@
+intensidade = [{"nome": "Tudo ligado", "valor": 1.0}, {"nome": "Estática", "valor": 1.11043}, {"nome": "Dinâmica", "valor": 1.14227}, {"nome": "Aleatória", "valor": 2.05017}]
+transicoes = 50093
+episodios_dataset = 506
+base = {"PPO-1": {"vazao": 93329.0, "dvazao": 24.9, "economia": -0.2, "celulas": 7.0}, "PPO-2": {"vazao": 180.0, "dvazao": -99.8, "economia": 42.0, "celulas": 0.14}, "PPO-3": {"vazao": 6.0, "dvazao": -100.0, "economia": 42.5, "celulas": 0.07}, "PPO-4": {"vazao": 6581.0, "dvazao": -91.2, "economia": 38.2, "celulas": 0.78}, "PPO-5": {"vazao": 12684.0, "dvazao": -83.0, "economia": 35.1, "celulas": 1.27}, "DQN": {"vazao": 1288.0, "dvazao": -98.3, "economia": 40.4, "celulas": 0.4}}

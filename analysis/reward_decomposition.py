@@ -78,21 +78,36 @@ def load_dataset(path: Path) -> tuple[dict[str, np.ndarray], list[str], dict]:
         raise SystemExit(f"unexpected reward_components shape {components.shape}")
     comps = {name: components[:, i] for i, name in enumerate(COMPONENTS)}
     metadata = json.loads(str(data["metadata"]))
-    run_dirs = list(metadata.get("run_dirs", []))
-    if len(run_dirs) != len(data["episode_ids"]):
-        # Fall back to the episode count: the mapping is only needed for the
-        # per-policy breakdown.
-        n_episodes = int(np.max(data["episode_ids"])) + 1
-        run_dirs = run_dirs[:n_episodes]
-    policies = []
-    for run_dir in run_dirs:
-        name = Path(run_dir).parent.name if "real_runs" in run_dir else Path(run_dir).name
-        policy = next(
-            (p for p in POLICY_ORDER if name.startswith(p)),
-            name.split("_seed")[0],
-        )
-        policies.append(policy)
     episode_ids = np.asarray(data["episode_ids"], dtype=int)
+    n_episodes = int(np.max(episode_ids)) + 1 if episode_ids.size else 0
+    run_dirs = list(metadata.get("run_dirs", []))
+    if len(run_dirs) > n_episodes:
+        run_dirs = run_dirs[:n_episodes]
+    run_policies = list(metadata.get("run_policies") or [])
+
+    def _normalize_policy(raw_name: str) -> str:
+        return next(
+            (p for p in POLICY_ORDER if str(raw_name).startswith(p)),
+            str(raw_name).split("_seed")[0],
+        )
+
+    if len(run_policies) >= n_episodes and any(
+        p and str(p) != "unknown" for p in run_policies[:n_episodes]
+    ):
+        policies = [_normalize_policy(str(p)) for p in run_policies[:n_episodes]]
+    else:
+        policies = []
+        for run_dir in run_dirs:
+            parent_name = Path(run_dir).parent.name
+            if (
+                "real_runs" in str(run_dir)
+                or "baselines" in str(run_dir)
+                or any(parent_name.startswith(p) for p in POLICY_ORDER)
+            ):
+                name = parent_name
+            else:
+                name = Path(run_dir).name
+            policies.append(_normalize_policy(name))
     # Expand the per-episode label to one label per transition.
     per_step = [policies[i] if i < len(policies) else "unknown" for i in episode_ids]
     return comps, per_step, {
@@ -449,14 +464,19 @@ def write_markdown(path: Path, dataset_path: Path, env_model: dict,
         "componentes; a ordenação entre políticas vem da dispersão de `bs_on` "
         f"(dp {bs_on['sd_norm']:.3f}) e não da magnitude média dos KPIs."
     )
+    static_note_end = (
+        f"; {', '.join(static_agents)} prefere Static."
+        if static_agents
+        else " — sem excepção nem sequer no PPO-1."
+    )
     out.append("## Implicações para a reprodução\n")
     out.append(
         "\n".join([
             "1. O reward offline é dominado por `bs_on`, uma variável de **estado** e não "
             "de desempenho; um agente pode aumentá-lo desligando células sem melhorar "
             f"eficiência energética. Com os pesos da Tabela I, o Random — a pior política "
-            f"em throughput e RLF — é o óptimo em {random_wins} de {total_agents} casos; "
-            "o PPO-1 é a excepção e prefere Static.",
+            f"em throughput e RLF — é o óptimo em {random_wins} de {total_agents} casos"
+            f"{static_note_end}",
             energy_note,
             normalization_note,
             "4. Qualquer comparação com a Tabela VI do artigo deve reportar também a "

@@ -202,7 +202,7 @@ class LagrangeMultiplier:
         self.value = float(constraint.lambda_init)
         self.history: list[float] = [self.value]
 
-    def update(self, mean_cost: float) -> float:
+    def update(self, mean_cost: float, *, record_history: bool = True) -> float:
         mean_cost = float(mean_cost)
         if not math.isfinite(mean_cost):
             raise ValueError("mean_cost must be finite.")
@@ -212,7 +212,8 @@ class LagrangeMultiplier:
         self.value = float(
             min(float(self.constraint.lambda_max), max(0.0, updated))
         )
-        self.history.append(self.value)
+        if record_history:
+            self.history.append(self.value)
         return self.value
 
     def penalty(self, cost: Any) -> Any:

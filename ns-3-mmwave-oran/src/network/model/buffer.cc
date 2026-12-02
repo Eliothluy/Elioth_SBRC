@@ -399,10 +399,64 @@ Buffer::AddAtEnd(uint32_t end)
     NS_ASSERT(CheckInternalState());
 }
 
+/**
+ * Append the bytes of another buffer to the end of this one.
+ *
+ * Correction of 2026-11-27: source and destination sharing one storage.
+ *
+ * In this fork the storage is shared by construction: Buffer::CreateFragment ()
+ * and Packet::Copy () return handles on the same bytes (copy-on-write), and
+ * MmWaveUeMac::DoReceivePhyPdu builds every RLC PDU of a transport block with
+ * p->CreateFragment (). So two distinct packets can address the same storage.
+ *
+ * When this buffer and \p o do, the general path below writes the storage onto
+ * itself: CreateFullCopy () returns *this when there is no zero area, AddAtEnd ()
+ * grows in place whenever the shared storage has spare room, and the final
+ * destStart.Write (o.Begin (), o.End ()) trips
+ *
+ *     NS_ASSERT failed, cond="m_data != start.m_data"   (Buffer::Iterator::Write)
+ *
+ * which aborted the whole simulation. It was reached from the reassembly of a
+ * segmented PDU in LteRlcAm::DoReceivePdu and killed the paper-scenario run
+ * static_3_2_0_2_seed555 at t = 9.611724998 s, always at the same instant. From
+ * the code, when the shared storage had no spare room the same call takes the
+ * reallocation branch instead and works; that would explain why only some seeds
+ * aborted (not observed directly).
+ *
+ * What changed: if \p o addresses the same storage as this buffer, its bytes are
+ * first copied into a private buffer and that copy is appended. The result holds
+ * exactly the same bytes as a normal append, and the branch says so on stderr
+ * ("Buffer::AddAtEnd: source and destination share one storage"). Nothing else
+ * was touched: buffers that do not share storage never take this branch.
+ *
+ * Checked on 2026-11-27. The run above completes the 10 s scenario with this
+ * fix. Three runs that had completed with the previous library (Always-On seed
+ * 555, static_2_2_0_3 seed 555 and dynamic_3_2_0_2 seed 557, paper scenario) were
+ * rerun with it, and every KPM source (cell state, per-step KPMs, per-UE and
+ * per-cell KPMs, PDCP delay, downlink and uplink PDCP traces) came out identical
+ * to the stored runs (ns-o-ran-gym/scripts/compara_runs_ab.py). The new branch
+ * was taken 3 times in the first run and twice in the second, so the comparison
+ * did exercise it: an append from a shared storage happens in ordinary runs too,
+ * where it used to go through the reallocation path.
+ */
 void
 Buffer::AddAtEnd(const Buffer& o)
 {
     NS_LOG_FUNCTION(this << &o);
+
+    if (o.m_data == m_data)
+    {
+        // See the note above: appending a handle on our own storage would end in
+        // Buffer::Iterator::Write asserting m_data != start.m_data.
+        NS_LOG_UNCOND("Buffer::AddAtEnd: source and destination share one storage, "
+                      "copying first (" << o.GetSize() << " bytes)");
+        Buffer copia;
+        copia.AddAtEnd(o.GetSize());
+        copia.Begin().Write(o.Begin(), o.End());
+        AddAtEnd(copia);
+        NS_ASSERT(CheckInternalState());
+        return;
+    }
 
     if (m_data->m_count == 1 && (m_end == m_zeroAreaEnd || m_zeroAreaStart == m_zeroAreaEnd) &&
         m_end == m_data->m_dirtyEnd && o.m_start == o.m_zeroAreaStart &&

@@ -230,13 +230,14 @@ static ns3::GlobalValue g_e2cuCp ("e2cuCp", "If true, send CU-CP reports",
 
 static ns3::GlobalValue g_trafficModel (
     "trafficModel",
-    "Type of the traffic model at the transport layer [0,4],"
+    "Type of the traffic model at the transport layer [0,5],"
     " can generate full buffer traffic (0),"
     " half nodes in full buffer and half nodes in bursty (1),"
     " bursty traffic (2),"
     " Mixed (3): 0.25 full buffer, 0.25 bursty 3Mbps, 0.25 bursty 0.75Mbps, 0.25 bursty 0.15Mbps"
     " Paper mix (4): 0.25 TCP full buffer 20Mbps, 0.25 UDP bursty ~20Mbps,"
-    " 0.25 TCP bursty 750kbps, 0.25 TCP bursty 150kbps",
+    " 0.25 TCP bursty 750kbps, 0.25 TCP bursty 150kbps"
+    " Paper mix in the downlink (5): the same sources as (4), sent by the remote host to the UEs",
     ns3::UintegerValue (0), ns3::MakeUintegerChecker<uint8_t> ());
 
 static ns3::GlobalValue g_nBsNoUesAlloc (
@@ -1101,7 +1102,9 @@ main (int argc, char *argv[])
         break;
       }
 
-      case 4: { // Paper traffic mix:
+      case 4: { // Paper traffic mix, with the sources on the UEs (UPLINK). Kept only to
+                // reproduce the runs collected with it: the paper describes downlink
+                // traffic, which is trafficModel 5.
                 // 25% TCP full-buffer traffic at 20 Mbps
                 // 25% UDP bursty traffic averaging around 20 Mbps
                 // 25% TCP bursty traffic averaging around 750 Kbps
@@ -1128,9 +1131,51 @@ main (int argc, char *argv[])
         break;
       }
 
+      case 5: { // Paper traffic mix in the DOWNLINK (Sec. V of the paper: "The user downlink
+                // traffic is a mixture of four heterogeneous traffic models"): the four
+                // sources of trafficModel 4 are installed on the remote host and send to the
+                // UEs, which only run the sinks.
+                // 25% TCP full-buffer traffic at 20 Mbps
+                // 25% UDP bursty traffic averaging around 20 Mbps
+                // 25% TCP bursty traffic averaging around 750 Kbps
+                // 25% TCP bursty traffic averaging around 150 Kbps
+        for (uint32_t u = 0; u < ueNodes.GetN (); ++u)
+          {
+            if (u % 4 == 0)
+              {
+                sinkApp.Add (sinkHelperTcp.Install (ueNodes.Get (u)));
+                clientHelperTcpFull.SetAttribute (
+                    "Remote", AddressValue (InetSocketAddress (ueIpIface.GetAddress (u), portTcp)));
+                clientApp.Add (clientHelperTcpFull.Install (remoteHost));
+              }
+            else if (u % 4 == 1)
+              {
+                sinkApp.Add (sinkHelperUdp.Install (ueNodes.Get (u)));
+                clientHelperUdp20.SetAttribute (
+                    "Remote", AddressValue (InetSocketAddress (ueIpIface.GetAddress (u), portUdp)));
+                clientApp.Add (clientHelperUdp20.Install (remoteHost));
+              }
+            else if (u % 4 == 2)
+              {
+                sinkApp.Add (sinkHelperTcp.Install (ueNodes.Get (u)));
+                clientHelperTcp750.SetAttribute (
+                    "Remote", AddressValue (InetSocketAddress (ueIpIface.GetAddress (u), portTcp)));
+                clientApp.Add (clientHelperTcp750.Install (remoteHost));
+              }
+            else
+              {
+                sinkApp.Add (sinkHelperTcp.Install (ueNodes.Get (u)));
+                clientHelperTcp150.SetAttribute (
+                    "Remote", AddressValue (InetSocketAddress (ueIpIface.GetAddress (u), portTcp)));
+                clientApp.Add (clientHelperTcp150.Install (remoteHost));
+              }
+          }
+        break;
+      }
+
     default:
       NS_FATAL_ERROR (
-          "Traffic model not recognized, the only possible values are [0,1,2,3,4]. Value passed: "
+          "Traffic model not recognized, the only possible values are [0,1,2,3,4,5]. Value passed: "
           << trafficModel);
 
     }

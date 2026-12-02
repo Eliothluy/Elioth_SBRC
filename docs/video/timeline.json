@@ -1,0 +1,339 @@
+{
+ "total": 120.0,
+ "fps_sample": 22050,
+ "cenas": [
+  {
+   "id": "s1",
+   "kicker": "ABERTURA",
+   "start": 0.0,
+   "dur": 11.684266061980347,
+   "peso_sobra": 2,
+   "frases": [
+    {
+     "tts": "Fechar a loja derruba a conta de luz.",
+     "leg": "Fechar a loja derruba a conta de luz.",
+     "linhas": [
+      "Fechar a loja derruba a conta de luz."
+     ],
+     "start": 0.7,
+     "end": 2.692607709750567,
+     "start_local": 0.7,
+     "end_local": 2.692607709750567
+    },
+    {
+     "tts": "E as vendas também caem.",
+     "leg": "E as vendas também caem.",
+     "linhas": [
+      "E as vendas também caem."
+     ],
+     "start": 2.9926077097505672,
+     "end": 4.300952380952381,
+     "start_local": 2.9926077097505672,
+     "end_local": 4.300952380952381
+    },
+    {
+     "tts": "Duas propostas recentes, reproduzidas neste trabalho, cometem o mesmo erro.",
+     "leg": "Duas propostas recentes, reproduzidas neste trabalho, cometem o mesmo erro.",
+     "linhas": [
+      "Duas propostas recentes, reproduzidas neste trabalho, cometem o mesmo erro."
+     ],
+     "start": 4.600952380952381,
+     "end": 9.138004535147392,
+     "start_local": 4.600952380952381,
+     "end_local": 9.138004535147392
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "kicker": "O PROBLEMA",
+   "start": 11.684266061980347,
+   "dur": 18.222473167044594,
+   "peso_sobra": 1,
+   "frases": [
+    {
+     "tts": "A rede tem sete células e sessenta e três usuários.",
+     "leg": "A rede tem 7 células e 63 usuários.",
+     "linhas": [
+      "A rede tem 7 células e 63 usuários."
+     ],
+     "start": 12.384266061980346,
+     "end": 16.03165835222978,
+     "start_local": 0.6999999999999993,
+     "end_local": 4.347392290249433
+    },
+    {
+     "tts": "A cada centésimo de segundo, um agente decide quais células desliga.",
+     "leg": "A cada 0,1 s, um agente decide quais células desliga.",
+     "linhas": [
+      "A cada 0,1 s, um agente decide quais células desliga."
+     ],
+     "start": 16.33165835222978,
+     "end": 20.387395313681026,
+     "start_local": 4.647392290249433,
+     "end_local": 8.70312925170068
+    },
+    {
+     "tts": "O problema está na nota que esse agente recebe: a qualidade de serviço é só um desconto pequeno dentro de uma soma ponderada.",
+     "leg": "O problema está na nota que o agente recebe: a qualidade de serviço é só um desconto pequeno numa soma ponderada.",
+     "linhas": [
+      "O problema está na nota que o agente recebe: a qualidade de serviço é só um desconto",
+      "pequeno numa soma ponderada."
+     ],
+     "start": 20.687395313681026,
+     "end": 27.068438397581254,
+     "start_local": 9.00312925170068,
+     "end_local": 15.384172335600905
+    },
+    {
+     "tts": "Nunca uma regra.",
+     "leg": "Nunca uma regra.",
+     "linhas": [
+      "Nunca uma regra."
+     ],
+     "start": 27.36843839758125,
+     "end": 28.33360846560846,
+     "start_local": 15.684172335600904,
+     "end_local": 16.649342403628115
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "kicker": "EVIDÊNCIA 1 · HEURÍSTICAS",
+   "start": 29.906739229024943,
+   "dur": 15.753992441421012,
+   "peso_sobra": 1,
+   "frases": [
+    {
+     "tts": "Com as heurísticas de referência, a conta não fecha.",
+     "leg": "Com as heurísticas de referência, a conta não fecha.",
+     "linhas": [
+      "Com as heurísticas de referência, a conta não fecha."
+     ],
+     "start": 30.606739229024942,
+     "end": 33.19304308390023,
+     "start_local": 0.6999999999999993,
+     "end_local": 3.2863038548752828
+    },
+    {
+     "tts": "Entre as que desligam células, todas gastam mais energia por dado entregue do que deixar tudo ligado.",
+     "leg": "Todas as que desligam células gastam mais energia por dado entregue do que deixar tudo ligado.",
+     "linhas": [
+      "Todas as que desligam células gastam mais energia por dado entregue do que deixar tudo",
+      "ligado."
+     ],
+     "start": 33.493043083900226,
+     "end": 39.05843990929705,
+     "start_local": 3.5863038548752826,
+     "end_local": 9.151700680272107
+    },
+    {
+     "tts": "A pior chega a quase o dobro.",
+     "leg": "A pior chega a quase o dobro.",
+     "linhas": [
+      "A pior chega a quase o dobro."
+     ],
+     "start": 39.35843990929705,
+     "end": 40.84859863945578,
+     "start_local": 9.451700680272104,
+     "end_local": 10.941859410430835
+    },
+    {
+     "tts": "A economia é tráfego que deixou de ser entregue.",
+     "leg": "A “economia” é tráfego que deixou de ser entregue.",
+     "linhas": [
+      "A “economia” é tráfego que deixou de ser entregue."
+     ],
+     "start": 41.14859863945578,
+     "end": 44.087600907029476,
+     "start_local": 11.241859410430834,
+     "end_local": 14.18086167800453
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "kicker": "EVIDÊNCIA 2 · AGENTES DO ARTIGO BASE",
+   "start": 45.660731670445955,
+   "dur": 22.804311413454275,
+   "peso_sobra": 2,
+   "frases": [
+    {
+     "tts": "Treinamos os agentes de reforço profundo do artigo de referência com mais de cinquenta mil transições geradas no simulador.",
+     "leg": "Treinamos os agentes de reforço profundo do artigo de referência com mais de 50 mil transições geradas no simulador.",
+     "linhas": [
+      "Treinamos os agentes de reforço profundo do artigo de referência com mais de 50 mil",
+      "transições geradas no simulador."
+     ],
+     "start": 46.36073167044596,
+     "end": 52.93324867724868,
+     "start_local": 0.7000000000000028,
+     "end_local": 7.272517006802724
+    },
+    {
+     "tts": "No teste ao vivo, cinco dos seis desligaram praticamente toda a rede: a vazão caiu de oitenta e três a cem por cento, com economia de energia de trinta e cinco a quarenta e dois por cento.",
+     "leg": "No teste ao vivo, 5 dos 6 desligaram praticamente toda a rede: vazão −83% a −100%, com “economia” de energia de 35% a 42%.",
+     "linhas": [
+      "No teste ao vivo, 5 dos 6 desligaram praticamente toda a rede: vazão −83% a −100%, com",
+      "“economia” de energia de 35% a 42%."
+     ],
+     "start": 53.23324867724868,
+     "end": 63.585629629629636,
+     "start_local": 7.572517006802727,
+     "end_local": 17.92489795918368
+    },
+    {
+     "tts": "O que restou nunca desligou uma célula.",
+     "leg": "O que restou nunca desligou uma célula.",
+     "linhas": [
+      "O que restou nunca desligou uma célula."
+     ],
+     "start": 63.88562962962963,
+     "end": 65.91878155706728,
+     "start_local": 18.22489795918368,
+     "end_local": 20.258049886621322
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "kicker": "A PROPOSTA",
+   "start": 68.46504308390023,
+   "dur": 21.092610733182163,
+   "peso_sobra": 2,
+   "frases": [
+    {
+     "tts": "Nossa proposta: transformar a qualidade de serviço em restrição.",
+     "leg": "Nossa proposta: transformar a qualidade de serviço em restrição.",
+     "linhas": [
+      "Nossa proposta: transformar a qualidade de serviço em restrição."
+     ],
+     "start": 69.16504308390023,
+     "end": 72.83520181405896,
+     "start_local": 0.7000000000000028,
+     "end_local": 4.3701587301587335
+    },
+    {
+     "tts": "No treinamento, o prêmio de energia só é pago quando a vazão fica acima de um piso.",
+     "leg": "No treinamento, o prêmio de energia só é pago quando a vazão fica acima de um piso.",
+     "linhas": [
+      "No treinamento, o prêmio de energia só é pago quando a vazão fica acima de um piso."
+     ],
+     "start": 73.13520181405896,
+     "end": 77.59107482993197,
+     "start_local": 4.670158730158732,
+     "end_local": 9.12603174603175
+    },
+    {
+     "tts": "Cada valor da multa gera um agente diferente, e juntos eles desenham a fronteira entre economia e serviço.",
+     "leg": "Cada valor da multa (λ) gera um agente; juntos, eles desenham a fronteira entre economia e serviço.",
+     "linhas": [
+      "Cada valor da multa (λ) gera um agente; juntos, eles desenham a fronteira entre",
+      "economia e serviço."
+     ],
+     "start": 77.89107482993198,
+     "end": 83.67134693877551,
+     "start_local": 9.426031746031754,
+     "end_local": 15.20630385487529
+    },
+    {
+     "tts": "O treinamento é feito antes, com dados do simulador.",
+     "leg": "O treinamento é feito antes, com dados do simulador.",
+     "linhas": [
+      "O treinamento é feito antes, com dados do simulador."
+     ],
+     "start": 83.97134693877553,
+     "end": 87.01139229024945,
+     "start_local": 15.506303854875298,
+     "end_local": 18.54634920634922
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "kicker": "PRIMEIROS RESULTADOS · PARCIAIS",
+   "start": 89.55765381708238,
+   "dur": 21.989027966742253,
+   "peso_sobra": 2,
+   "frases": [
+    {
+     "tts": "Os primeiros resultados ao vivo: sem multa, o nosso agente colapsa, como os do artigo base.",
+     "leg": "Primeiros resultados ao vivo: sem a multa (λ = 0), o agente colapsa, como os do artigo base.",
+     "linhas": [
+      "Primeiros resultados ao vivo: sem a multa (λ = 0), o agente colapsa, como os do artigo",
+      "base."
+     ],
+     "start": 90.25765381708239,
+     "end": 95.4713499622071,
+     "start_local": 0.7000000000000028,
+     "end_local": 5.913696145124719
+    },
+    {
+     "tts": "Quando há multa, o colapso desaparece.",
+     "leg": "Com a multa, o colapso desaparece.",
+     "linhas": [
+      "Com a multa, o colapso desaparece."
+     ],
+     "start": 95.7713499622071,
+     "end": 97.91053363567649,
+     "start_local": 6.213696145124715,
+     "end_local": 8.352879818594102
+    },
+    {
+     "tts": "Mas, nas intensidades testadas até agora, também nunca desliga uma célula.",
+     "leg": "Mas, nas intensidades testadas até agora (λ ≥ 0,5), também nunca desliga uma célula.",
+     "linhas": [
+      "Mas, nas intensidades testadas até agora (λ ≥ 0,5), também nunca desliga uma célula."
+     ],
+     "start": 98.21053363567648,
+     "end": 102.55515948601662,
+     "start_local": 8.652879818594101,
+     "end_local": 12.997505668934238
+    },
+    {
+     "tts": "A restrição elimina o colapso.",
+     "leg": "A restrição elimina o colapso.",
+     "linhas": [
+      "A restrição elimina o colapso."
+     ],
+     "start": 102.85515948601662,
+     "end": 104.64890098261526,
+     "start_local": 13.297505668934235,
+     "end_local": 15.091247165532874
+    },
+    {
+     "tts": "Encontrar o ponto intermediário, com multas mais finas, é o próximo passo.",
+     "leg": "Encontrar o ponto intermediário, com multas mais finas, é o próximo passo.",
+     "linhas": [
+      "Encontrar o ponto intermediário, com multas mais finas, é o próximo passo."
+     ],
+     "start": 104.94890098261526,
+     "end": 109.00042025699167,
+     "start_local": 15.391247165532874,
+     "end_local": 19.442766439909292
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "kicker": "PERGUNTA DE PESQUISA",
+   "start": 111.54668178382464,
+   "dur": 8.45331821617536,
+   "peso_sobra": 5,
+   "frases": [
+    {
+     "tts": "Quanto dá para economizar sem quebrar o serviço?",
+     "leg": "Quanto dá para economizar sem quebrar o serviço?",
+     "linhas": [
+      "Quanto dá para economizar sem quebrar o serviço?"
+     ],
+     "start": 112.24668178382464,
+     "end": 114.53434618291762,
+     "start_local": 0.7000000000000028,
+     "end_local": 2.9876643990929734
+    }
+   ]
+  }
+ ]
+}

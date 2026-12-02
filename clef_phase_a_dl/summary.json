@@ -1,0 +1,402 @@
+{
+ "nosla": {
+  "n_ok": 10,
+  "latency_mean_s": 145.5,
+  "latency_p95_s": 162.6,
+  "latency_min_s": 126.5,
+  "latency_max_s": 162.6,
+  "peak_anon_mb": 4172.1,
+  "actions": [
+   {
+    "state": "seed555_t10",
+    "bits": "1000101",
+    "action_idx": 81,
+    "on_cells": [
+     2,
+     4,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6,
+     7
+    ],
+    "confidence": 0.03019287285445863,
+    "top_prob": 0.0378,
+    "entropy_bits": 6.5
+   },
+   {
+    "state": "seed555_t20",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.017850464685750415,
+    "top_prob": 0.0255,
+    "entropy_bits": 6.64
+   },
+   {
+    "state": "seed555_t30",
+    "bits": "1000111",
+    "action_idx": 113,
+    "on_cells": [
+     2,
+     3,
+     4,
+     8
+    ],
+    "off_cells": [
+     5,
+     6,
+     7
+    ],
+    "confidence": 0.015237986100912506,
+    "top_prob": 0.0229,
+    "entropy_bits": 6.65
+   },
+   {
+    "state": "seed555_t39",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.02166753022732086,
+    "top_prob": 0.0293,
+    "entropy_bits": 6.64
+   },
+   {
+    "state": "seed555_t49",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.026989824216931187,
+    "top_prob": 0.0346,
+    "entropy_bits": 6.59
+   },
+   {
+    "state": "seed555_t59",
+    "bits": "0101111",
+    "action_idx": 122,
+    "on_cells": [
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "off_cells": [
+     6,
+     8
+    ],
+    "confidence": 0.01624769778434893,
+    "top_prob": 0.0239,
+    "entropy_bits": 6.65
+   },
+   {
+    "state": "seed555_t69",
+    "bits": "1100111",
+    "action_idx": 115,
+    "on_cells": [
+     2,
+     3,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     5,
+     6
+    ],
+    "confidence": 0.015570003336957683,
+    "top_prob": 0.0233,
+    "entropy_bits": 6.65
+   },
+   {
+    "state": "seed555_t78",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.023886159841795145,
+    "top_prob": 0.0315,
+    "entropy_bits": 6.59
+   },
+   {
+    "state": "seed555_t88",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.019632307954456113,
+    "top_prob": 0.0273,
+    "entropy_bits": 6.66
+   },
+   {
+    "state": "seed555_t98",
+    "bits": "0101111",
+    "action_idx": 122,
+    "on_cells": [
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "off_cells": [
+     6,
+     8
+    ],
+    "confidence": 0.018158123868168626,
+    "top_prob": 0.0258,
+    "entropy_bits": 6.69
+   }
+  ]
+ },
+ "sla": {
+  "n_ok": 10,
+  "latency_mean_s": 147.3,
+  "latency_p95_s": 160.0,
+  "latency_min_s": 133.3,
+  "latency_max_s": 160.0,
+  "peak_anon_mb": 4172.1,
+  "actions": [
+   {
+    "state": "seed555_t10",
+    "bits": "1000101",
+    "action_idx": 81,
+    "on_cells": [
+     2,
+     4,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6,
+     7
+    ],
+    "confidence": 0.029268189217777324,
+    "top_prob": 0.0369,
+    "entropy_bits": 6.41
+   },
+   {
+    "state": "seed555_t20",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.01998783737691407,
+    "top_prob": 0.0276,
+    "entropy_bits": 6.54
+   },
+   {
+    "state": "seed555_t30",
+    "bits": "1101110",
+    "action_idx": 59,
+    "on_cells": [
+     3,
+     4,
+     5,
+     7,
+     8
+    ],
+    "off_cells": [
+     2,
+     6
+    ],
+    "confidence": 0.01902612744463815,
+    "top_prob": 0.0267,
+    "entropy_bits": 6.58
+   },
+   {
+    "state": "seed555_t39",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.025357615410427702,
+    "top_prob": 0.033,
+    "entropy_bits": 6.57
+   },
+   {
+    "state": "seed555_t49",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.02451512386108824,
+    "top_prob": 0.0321,
+    "entropy_bits": 6.57
+   },
+   {
+    "state": "seed555_t59",
+    "bits": "0101111",
+    "action_idx": 122,
+    "on_cells": [
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "off_cells": [
+     6,
+     8
+    ],
+    "confidence": 0.01805102540106788,
+    "top_prob": 0.0257,
+    "entropy_bits": 6.63
+   },
+   {
+    "state": "seed555_t69",
+    "bits": "1100111",
+    "action_idx": 115,
+    "on_cells": [
+     2,
+     3,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     5,
+     6
+    ],
+    "confidence": 0.016628692343002013,
+    "top_prob": 0.0243,
+    "entropy_bits": 6.63
+   },
+   {
+    "state": "seed555_t78",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.02504575877382342,
+    "top_prob": 0.0327,
+    "entropy_bits": 6.54
+   },
+   {
+    "state": "seed555_t88",
+    "bits": "1100101",
+    "action_idx": 83,
+    "on_cells": [
+     2,
+     4,
+     7,
+     8
+    ],
+    "off_cells": [
+     3,
+     5,
+     6
+    ],
+    "confidence": 0.020254993460697333,
+    "top_prob": 0.0279,
+    "entropy_bits": 6.61
+   },
+   {
+    "state": "seed555_t98",
+    "bits": "0101111",
+    "action_idx": 122,
+    "on_cells": [
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "off_cells": [
+     6,
+     8
+    ],
+    "confidence": 0.02078580595331096,
+    "top_prob": 0.0284,
+    "entropy_bits": 6.66
+   }
+  ]
+ }
+}

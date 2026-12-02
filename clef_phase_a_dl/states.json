@@ -1,0 +1,882 @@
+[
+ {
+  "id": "seed555_t10",
+  "kpm_ts": 1792621949428,
+  "sim_time_ms": 1,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 1353,
+     "prb_pct": 0.0,
+     "sinr_db": 10.1,
+     "rlf": 0,
+     "tb": 31,
+     "tb64qam": 4,
+     "tb_err": 6,
+     "ues": 11
+    },
+    "3": {
+     "thr_bytes": 2159,
+     "prb_pct": 1.4,
+     "sinr_db": 9.1,
+     "rlf": 0,
+     "tb": 53,
+     "tb64qam": 0,
+     "tb_err": 13,
+     "ues": 11
+    },
+    "4": {
+     "thr_bytes": 29819,
+     "prb_pct": 2.9,
+     "sinr_db": 11.8,
+     "rlf": 0,
+     "tb": 173,
+     "tb64qam": 133,
+     "tb_err": 19,
+     "ues": 6
+    },
+    "5": {
+     "thr_bytes": 5067,
+     "prb_pct": 0.0,
+     "sinr_db": 14.4,
+     "rlf": 0,
+     "tb": 41,
+     "tb64qam": 20,
+     "tb_err": 13,
+     "ues": 5
+    },
+    "6": {
+     "thr_bytes": 503,
+     "prb_pct": 0.0,
+     "sinr_db": 1.6,
+     "rlf": 1,
+     "tb": 30,
+     "tb64qam": 0,
+     "tb_err": 8,
+     "ues": 10
+    },
+    "7": {
+     "thr_bytes": 2502,
+     "prb_pct": 0.0,
+     "sinr_db": 8.2,
+     "rlf": 1,
+     "tb": 35,
+     "tb64qam": 11,
+     "tb_err": 11,
+     "ues": 10
+    },
+    "8": {
+     "thr_bytes": 36314,
+     "prb_pct": 2.9,
+     "sinr_db": 18.3,
+     "rlf": 0,
+     "tb": 225,
+     "tb64qam": 176,
+     "tb_err": 36,
+     "ues": 7
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 429,
+     "pdcp_delay_ms": 45.1,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t20",
+  "kpm_ts": 1792621950428,
+  "sim_time_ms": 2,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 3510,
+     "prb_pct": 0.0,
+     "sinr_db": 7.0,
+     "rlf": 0,
+     "tb": 56,
+     "tb64qam": 10,
+     "tb_err": 16,
+     "ues": 10
+    },
+    "3": {
+     "thr_bytes": 8299,
+     "prb_pct": 0.0,
+     "sinr_db": 8.9,
+     "rlf": 2,
+     "tb": 98,
+     "tb64qam": 23,
+     "tb_err": 25,
+     "ues": 11
+    },
+    "4": {
+     "thr_bytes": 26419,
+     "prb_pct": 1.4,
+     "sinr_db": 11.8,
+     "rlf": 1,
+     "tb": 151,
+     "tb64qam": 116,
+     "tb_err": 12,
+     "ues": 8
+    },
+    "5": {
+     "thr_bytes": 2317,
+     "prb_pct": 0.7,
+     "sinr_db": 10.6,
+     "rlf": 0,
+     "tb": 35,
+     "tb64qam": 7,
+     "tb_err": 10,
+     "ues": 7
+    },
+    "6": {
+     "thr_bytes": 1805,
+     "prb_pct": 0.0,
+     "sinr_db": 3.8,
+     "rlf": 0,
+     "tb": 22,
+     "tb64qam": 11,
+     "tb_err": 6,
+     "ues": 6
+    },
+    "7": {
+     "thr_bytes": 5633,
+     "prb_pct": 1.4,
+     "sinr_db": 8.1,
+     "rlf": 0,
+     "tb": 110,
+     "tb64qam": 1,
+     "tb_err": 22,
+     "ues": 10
+    },
+    "8": {
+     "thr_bytes": 18762,
+     "prb_pct": 1.4,
+     "sinr_db": 11.9,
+     "rlf": 1,
+     "tb": 164,
+     "tb64qam": 99,
+     "tb_err": 48,
+     "ues": 9
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 324,
+     "pdcp_delay_ms": 109.7,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t30",
+  "kpm_ts": 1792621951428,
+  "sim_time_ms": 3,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 10340,
+     "prb_pct": 1.4,
+     "sinr_db": 5.9,
+     "rlf": 1,
+     "tb": 159,
+     "tb64qam": 20,
+     "tb_err": 63,
+     "ues": 15
+    },
+    "3": {
+     "thr_bytes": 6624,
+     "prb_pct": 1.4,
+     "sinr_db": 11.1,
+     "rlf": 0,
+     "tb": 83,
+     "tb64qam": 4,
+     "tb_err": 22,
+     "ues": 7
+    },
+    "4": {
+     "thr_bytes": 33477,
+     "prb_pct": 2.2,
+     "sinr_db": 13.6,
+     "rlf": 1,
+     "tb": 174,
+     "tb64qam": 157,
+     "tb_err": 6,
+     "ues": 5
+    },
+    "5": {
+     "thr_bytes": 2970,
+     "prb_pct": 0.0,
+     "sinr_db": 13.7,
+     "rlf": 0,
+     "tb": 30,
+     "tb64qam": 16,
+     "tb_err": 10,
+     "ues": 7
+    },
+    "6": {
+     "thr_bytes": 3512,
+     "prb_pct": 3.6,
+     "sinr_db": 7.0,
+     "rlf": 1,
+     "tb": 69,
+     "tb64qam": 1,
+     "tb_err": 16,
+     "ues": 6
+    },
+    "7": {
+     "thr_bytes": 3790,
+     "prb_pct": 1.4,
+     "sinr_db": 8.0,
+     "rlf": 0,
+     "tb": 60,
+     "tb64qam": 0,
+     "tb_err": 22,
+     "ues": 8
+    },
+    "8": {
+     "thr_bytes": 23278,
+     "prb_pct": 2.9,
+     "sinr_db": 9.0,
+     "rlf": 0,
+     "tb": 275,
+     "tb64qam": 135,
+     "tb_err": 80,
+     "ues": 14
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 371,
+     "pdcp_delay_ms": 30.0,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t39",
+  "kpm_ts": 1792621952328,
+  "sim_time_ms": 4,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 15703,
+     "prb_pct": 0.7,
+     "sinr_db": 8.0,
+     "rlf": 1,
+     "tb": 164,
+     "tb64qam": 96,
+     "tb_err": 46,
+     "ues": 15
+    },
+    "3": {
+     "thr_bytes": 2058,
+     "prb_pct": 0.0,
+     "sinr_db": 9.3,
+     "rlf": 0,
+     "tb": 15,
+     "tb64qam": 9,
+     "tb_err": 0,
+     "ues": 8
+    },
+    "4": {
+     "thr_bytes": 33752,
+     "prb_pct": 2.2,
+     "sinr_db": 17.0,
+     "rlf": 0,
+     "tb": 186,
+     "tb64qam": 162,
+     "tb_err": 12,
+     "ues": 6
+    },
+    "5": {
+     "thr_bytes": 1822,
+     "prb_pct": 0.0,
+     "sinr_db": 4.2,
+     "rlf": 0,
+     "tb": 22,
+     "tb64qam": 8,
+     "tb_err": 8,
+     "ues": 6
+    },
+    "6": {
+     "thr_bytes": 5381,
+     "prb_pct": 0.7,
+     "sinr_db": 6.4,
+     "rlf": 1,
+     "tb": 90,
+     "tb64qam": 13,
+     "tb_err": 26,
+     "ues": 8
+    },
+    "7": {
+     "thr_bytes": 7756,
+     "prb_pct": 1.4,
+     "sinr_db": 6.7,
+     "rlf": 0,
+     "tb": 132,
+     "tb64qam": 19,
+     "tb_err": 47,
+     "ues": 9
+    },
+    "8": {
+     "thr_bytes": 22649,
+     "prb_pct": 1.4,
+     "sinr_db": 13.3,
+     "rlf": 0,
+     "tb": 202,
+     "tb64qam": 109,
+     "tb_err": 63,
+     "ues": 10
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 369,
+     "pdcp_delay_ms": 57.3,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t49",
+  "kpm_ts": 1792621953328,
+  "sim_time_ms": 5,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 14781,
+     "prb_pct": 1.4,
+     "sinr_db": 9.0,
+     "rlf": 0,
+     "tb": 146,
+     "tb64qam": 86,
+     "tb_err": 54,
+     "ues": 14
+    },
+    "3": {
+     "thr_bytes": 11764,
+     "prb_pct": 3.6,
+     "sinr_db": 14.7,
+     "rlf": 0,
+     "tb": 158,
+     "tb64qam": 8,
+     "tb_err": 39,
+     "ues": 8
+    },
+    "4": {
+     "thr_bytes": 29055,
+     "prb_pct": 2.2,
+     "sinr_db": 11.3,
+     "rlf": 1,
+     "tb": 155,
+     "tb64qam": 133,
+     "tb_err": 6,
+     "ues": 7
+    },
+    "5": {
+     "thr_bytes": 4323,
+     "prb_pct": 0.7,
+     "sinr_db": 1.6,
+     "rlf": 3,
+     "tb": 55,
+     "tb64qam": 3,
+     "tb_err": 22,
+     "ues": 6
+    },
+    "6": {
+     "thr_bytes": 3596,
+     "prb_pct": 2.9,
+     "sinr_db": 0.2,
+     "rlf": 2,
+     "tb": 93,
+     "tb64qam": 0,
+     "tb_err": 34,
+     "ues": 9
+    },
+    "7": {
+     "thr_bytes": 14736,
+     "prb_pct": 1.4,
+     "sinr_db": 7.9,
+     "rlf": 1,
+     "tb": 140,
+     "tb64qam": 89,
+     "tb_err": 34,
+     "ues": 8
+    },
+    "8": {
+     "thr_bytes": 26668,
+     "prb_pct": 2.9,
+     "sinr_db": 12.1,
+     "rlf": 0,
+     "tb": 242,
+     "tb64qam": 127,
+     "tb_err": 80,
+     "ues": 10
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 485,
+     "pdcp_delay_ms": 77.7,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t59",
+  "kpm_ts": 1792621954328,
+  "sim_time_ms": 6,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 17113,
+     "prb_pct": 10.1,
+     "sinr_db": 7.6,
+     "rlf": 0,
+     "tb": 359,
+     "tb64qam": 35,
+     "tb_err": 104,
+     "ues": 16
+    },
+    "3": {
+     "thr_bytes": 9342,
+     "prb_pct": 0.7,
+     "sinr_db": 10.5,
+     "rlf": 0,
+     "tb": 88,
+     "tb64qam": 49,
+     "tb_err": 28,
+     "ues": 7
+    },
+    "4": {
+     "thr_bytes": 28149,
+     "prb_pct": 2.9,
+     "sinr_db": 14.5,
+     "rlf": 0,
+     "tb": 159,
+     "tb64qam": 129,
+     "tb_err": 11,
+     "ues": 6
+    },
+    "5": {
+     "thr_bytes": 7288,
+     "prb_pct": 2.9,
+     "sinr_db": 7.4,
+     "rlf": 0,
+     "tb": 76,
+     "tb64qam": 0,
+     "tb_err": 4,
+     "ues": 4
+    },
+    "6": {
+     "thr_bytes": 1680,
+     "prb_pct": 0.7,
+     "sinr_db": -3.0,
+     "rlf": 3,
+     "tb": 34,
+     "tb64qam": 0,
+     "tb_err": 12,
+     "ues": 8
+    },
+    "7": {
+     "thr_bytes": 10092,
+     "prb_pct": 0.0,
+     "sinr_db": 8.5,
+     "rlf": 1,
+     "tb": 150,
+     "tb64qam": 40,
+     "tb_err": 32,
+     "ues": 11
+    },
+    "8": {
+     "thr_bytes": 12591,
+     "prb_pct": 0.7,
+     "sinr_db": 6.3,
+     "rlf": 1,
+     "tb": 115,
+     "tb64qam": 71,
+     "tb_err": 28,
+     "ues": 10
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 415,
+     "pdcp_delay_ms": 97.8,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t69",
+  "kpm_ts": 1792621955328,
+  "sim_time_ms": 7,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 7743,
+     "prb_pct": 2.2,
+     "sinr_db": 9.2,
+     "rlf": 0,
+     "tb": 98,
+     "tb64qam": 14,
+     "tb_err": 11,
+     "ues": 12
+    },
+    "3": {
+     "thr_bytes": 18947,
+     "prb_pct": 1.4,
+     "sinr_db": 11.1,
+     "rlf": 0,
+     "tb": 171,
+     "tb64qam": 118,
+     "tb_err": 66,
+     "ues": 9
+    },
+    "4": {
+     "thr_bytes": 30731,
+     "prb_pct": 2.2,
+     "sinr_db": 16.9,
+     "rlf": 0,
+     "tb": 162,
+     "tb64qam": 143,
+     "tb_err": 6,
+     "ues": 5
+    },
+    "5": {
+     "thr_bytes": 4423,
+     "prb_pct": 3.6,
+     "sinr_db": 1.1,
+     "rlf": 1,
+     "tb": 52,
+     "tb64qam": 17,
+     "tb_err": 16,
+     "ues": 6
+    },
+    "6": {
+     "thr_bytes": 3726,
+     "prb_pct": 0.0,
+     "sinr_db": 1.9,
+     "rlf": 3,
+     "tb": 56,
+     "tb64qam": 19,
+     "tb_err": 24,
+     "ues": 8
+    },
+    "7": {
+     "thr_bytes": 19515,
+     "prb_pct": 0.7,
+     "sinr_db": 8.0,
+     "rlf": 1,
+     "tb": 175,
+     "tb64qam": 112,
+     "tb_err": 46,
+     "ues": 11
+    },
+    "8": {
+     "thr_bytes": 16402,
+     "prb_pct": 5.8,
+     "sinr_db": 6.0,
+     "rlf": 2,
+     "tb": 244,
+     "tb64qam": 45,
+     "tb_err": 66,
+     "ues": 12
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 396,
+     "pdcp_delay_ms": 113.6,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t78",
+  "kpm_ts": 1792621956228,
+  "sim_time_ms": 8,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 11140,
+     "prb_pct": 1.4,
+     "sinr_db": 10.3,
+     "rlf": 2,
+     "tb": 108,
+     "tb64qam": 23,
+     "tb_err": 22,
+     "ues": 9
+    },
+    "3": {
+     "thr_bytes": 7389,
+     "prb_pct": 2.2,
+     "sinr_db": 13.6,
+     "rlf": 0,
+     "tb": 97,
+     "tb64qam": 20,
+     "tb_err": 32,
+     "ues": 8
+    },
+    "4": {
+     "thr_bytes": 29117,
+     "prb_pct": 2.2,
+     "sinr_db": 13.1,
+     "rlf": 0,
+     "tb": 175,
+     "tb64qam": 138,
+     "tb_err": 14,
+     "ues": 9
+    },
+    "5": {
+     "thr_bytes": 12487,
+     "prb_pct": 2.9,
+     "sinr_db": 6.9,
+     "rlf": 1,
+     "tb": 110,
+     "tb64qam": 0,
+     "tb_err": 27,
+     "ues": 8
+    },
+    "6": {
+     "thr_bytes": 5456,
+     "prb_pct": 0.0,
+     "sinr_db": 4.1,
+     "rlf": 1,
+     "tb": 74,
+     "tb64qam": 31,
+     "tb_err": 24,
+     "ues": 8
+    },
+    "7": {
+     "thr_bytes": 21569,
+     "prb_pct": 2.9,
+     "sinr_db": 8.3,
+     "rlf": 0,
+     "tb": 228,
+     "tb64qam": 135,
+     "tb_err": 86,
+     "ues": 10
+    },
+    "8": {
+     "thr_bytes": 17774,
+     "prb_pct": 3.6,
+     "sinr_db": 10.3,
+     "rlf": 2,
+     "tb": 199,
+     "tb64qam": 29,
+     "tb_err": 54,
+     "ues": 11
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 455,
+     "pdcp_delay_ms": 114.7,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t88",
+  "kpm_ts": 1792621957228,
+  "sim_time_ms": 9,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 12689,
+     "prb_pct": 0.7,
+     "sinr_db": 10.3,
+     "rlf": 1,
+     "tb": 133,
+     "tb64qam": 64,
+     "tb_err": 30,
+     "ues": 12
+    },
+    "3": {
+     "thr_bytes": 12229,
+     "prb_pct": 2.2,
+     "sinr_db": 9.1,
+     "rlf": 1,
+     "tb": 196,
+     "tb64qam": 50,
+     "tb_err": 80,
+     "ues": 10
+    },
+    "4": {
+     "thr_bytes": 26367,
+     "prb_pct": 1.4,
+     "sinr_db": 15.8,
+     "rlf": 0,
+     "tb": 166,
+     "tb64qam": 117,
+     "tb_err": 14,
+     "ues": 7
+    },
+    "5": {
+     "thr_bytes": 7762,
+     "prb_pct": 3.6,
+     "sinr_db": 7.3,
+     "rlf": 0,
+     "tb": 100,
+     "tb64qam": 11,
+     "tb_err": 24,
+     "ues": 7
+    },
+    "6": {
+     "thr_bytes": 3895,
+     "prb_pct": 0.0,
+     "sinr_db": 3.7,
+     "rlf": 2,
+     "tb": 42,
+     "tb64qam": 11,
+     "tb_err": 10,
+     "ues": 7
+    },
+    "7": {
+     "thr_bytes": 27581,
+     "prb_pct": 4.3,
+     "sinr_db": 6.1,
+     "rlf": 1,
+     "tb": 234,
+     "tb64qam": 146,
+     "tb_err": 90,
+     "ues": 11
+    },
+    "8": {
+     "thr_bytes": 16483,
+     "prb_pct": 0.7,
+     "sinr_db": 14.6,
+     "rlf": 1,
+     "tb": 154,
+     "tb64qam": 81,
+     "tb_err": 54,
+     "ues": 9
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 453,
+     "pdcp_delay_ms": 69.0,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ },
+ {
+  "id": "seed555_t98",
+  "kpm_ts": 1792621958228,
+  "sim_time_ms": 10,
+  "state": {
+   "bs_on": 7,
+   "window_ms": 100,
+   "cells": {
+    "2": {
+     "thr_bytes": 16308,
+     "prb_pct": 0.7,
+     "sinr_db": 10.1,
+     "rlf": 1,
+     "tb": 146,
+     "tb64qam": 86,
+     "tb_err": 41,
+     "ues": 14
+    },
+    "3": {
+     "thr_bytes": 13669,
+     "prb_pct": 2.9,
+     "sinr_db": 5.3,
+     "rlf": 1,
+     "tb": 172,
+     "tb64qam": 55,
+     "tb_err": 62,
+     "ues": 11
+    },
+    "4": {
+     "thr_bytes": 31608,
+     "prb_pct": 2.2,
+     "sinr_db": 26.6,
+     "rlf": 0,
+     "tb": 177,
+     "tb64qam": 139,
+     "tb_err": 16,
+     "ues": 4
+    },
+    "5": {
+     "thr_bytes": 14907,
+     "prb_pct": 7.9,
+     "sinr_db": 6.0,
+     "rlf": 1,
+     "tb": 126,
+     "tb64qam": 6,
+     "tb_err": 31,
+     "ues": 8
+    },
+    "6": {
+     "thr_bytes": 4438,
+     "prb_pct": 0.0,
+     "sinr_db": 4.8,
+     "rlf": 2,
+     "tb": 36,
+     "tb64qam": 28,
+     "tb_err": 10,
+     "ues": 6
+    },
+    "7": {
+     "thr_bytes": 18735,
+     "prb_pct": 2.2,
+     "sinr_db": 10.7,
+     "rlf": 0,
+     "tb": 168,
+     "tb64qam": 80,
+     "tb_err": 52,
+     "ues": 8
+    },
+    "8": {
+     "thr_bytes": 12360,
+     "prb_pct": 5.0,
+     "sinr_db": 10.2,
+     "rlf": 0,
+     "tb": 251,
+     "tb64qam": 14,
+     "tb_err": 71,
+     "ues": 12
+    },
+    "1_lte_anchor": {
+     "thr_bytes": 429,
+     "pdcp_delay_ms": 64.0,
+     "sinr_db": 20.3,
+     "rlf": 0
+    }
+   },
+   "note": "7 NR cells (2..8) + LTE anchor cell 1; values are KPM totals in this 100 ms indication; rlf = UEs with SINR < -5 dB"
+  }
+ }
+]

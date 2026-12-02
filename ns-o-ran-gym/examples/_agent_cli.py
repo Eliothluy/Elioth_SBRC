@@ -77,6 +77,31 @@ def build_parser(agent: Any) -> argparse.ArgumentParser:
     train_group.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
     train_group.add_argument("--seed", type=int, default=0)
     train_group.add_argument(
+        "--eval-freq",
+        type=int,
+        default=None,
+        help="Validation evaluation period in gradient steps/timesteps.",
+    )
+    train_group.add_argument(
+        "--patience",
+        type=int,
+        default=None,
+        help="Early-stopping patience in evaluations.",
+    )
+    train_group.add_argument(
+        "--min-timesteps",
+        type=int,
+        default=None,
+        help="Minimum steps before validation early stopping triggers.",
+    )
+    train_group.add_argument(
+        "--no-early-stop",
+        dest="early_stop",
+        action="store_false",
+        default=True,
+        help="Disable validation early stopping in IQL (keeps saving best_model.pt).",
+    )
+    train_group.add_argument(
         "--device",
         default="auto",
         help="Torch/SB3 device: auto, cpu, cuda, ...",
@@ -154,6 +179,18 @@ def build_parser(agent: Any) -> argparse.ArgumentParser:
             default=0.99,
             help="IQL discount factor (default 0.99).",
         )
+        train_group.add_argument(
+            "--policy-weight-decay",
+            type=float,
+            default=None,
+            help="IQL AWR policy L2 weight decay (default 1e-4 in train.py).",
+        )
+        train_group.add_argument(
+            "--policy-entropy-coef",
+            type=float,
+            default=None,
+            help="Optional IQL policy entropy regularisation coefficient.",
+        )
     else:
         train_group.add_argument(
             "--cql-alpha",
@@ -185,10 +222,13 @@ def build_parser(agent: Any) -> argparse.ArgumentParser:
     )
     cmdp_group.add_argument(
         "--cmdp-mode",
-        choices=("none", "lagrangian", "barrier"),
+        choices=("none", "lagrangian", "barrier", "safe_iql"),
         default="none",
-        help="'lagrangian' adds the QoS hinge penalty (r - lambda*max(0, tau - rho));"
-        " 'none' keeps the paper Eq. (2) intact.",
+        help=(
+            "'lagrangian' adds the QoS hinge penalty; 'safe_iql' trains "
+            "decoupled cost critics Qc1/Qc2/Vc with safe filtering; 'barrier' "
+            "gates energy channels via Eq. 5.1'; 'none' keeps Eq. (2) intact."
+        ),
     )
     cmdp_group.add_argument(
         "--qos-throughput-min",
@@ -213,6 +253,21 @@ def build_parser(agent: Any) -> argparse.ArgumentParser:
     cmdp_group.add_argument("--qos-lambda-init", type=float, default=None)
     cmdp_group.add_argument("--qos-lambda-max", type=float, default=None)
     cmdp_group.add_argument("--qos-tolerance", type=float, default=None)
+    cmdp_group.add_argument("--gate-window", type=int, default=None)
+    cmdp_group.add_argument("--gate-temperature", type=float, default=None)
+    cmdp_group.add_argument(
+        "--qos-cost-critic",
+        action="store_true",
+        help="Enable decoupled Safe-IQL cost critics Qc1/Qc2/Vc.",
+    )
+    cmdp_group.add_argument("--qos-cost-tau", type=float, default=None)
+    cmdp_group.add_argument(
+        "--no-safe-action-filter",
+        dest="safe_action_filter",
+        action="store_false",
+        default=True,
+        help="Disable Safe-IQL feasibility filtering in act().",
+    )
 
     eval_group = parser.add_argument_group("evaluation")
     eval_group.add_argument(
@@ -275,6 +330,22 @@ def build_parser(agent: Any) -> argparse.ArgumentParser:
     )
     eval_group.add_argument(
         "--no-plots", action="store_true", help="Do not generate CDF/trade-off plots."
+    )
+    eval_group.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="Reuse existing ns-3 build without running CMake configure/build.",
+    )
+    eval_group.add_argument(
+        "--state-variant",
+        choices=("full", "paper85", "compact", "compact78"),
+        default=None,
+        help="Override observation layout (default: inferred from checkpoint).",
+    )
+    eval_group.add_argument(
+        "--state-calibration-file",
+        default=None,
+        help="Override state MinMaxNormalizer .npz (default: checkpoint metadata).",
     )
 
     model_group = parser.add_argument_group("D1-D3 environment model (live ns-3)")
@@ -370,6 +441,14 @@ def _training_argv(
         "--device",
         args.device,
     ]
+    if getattr(args, "eval_freq", None) is not None:
+        argv += ["--eval-freq", str(args.eval_freq)]
+    if getattr(args, "patience", None) is not None:
+        argv += ["--patience", str(args.patience)]
+    if getattr(args, "min_timesteps", None) is not None:
+        argv += ["--min-timesteps", str(args.min_timesteps)]
+    if not getattr(args, "early_stop", True):
+        argv.append("--no-early-stop")
     if args.quiet:
         argv.append("--quiet")
     if args.progress_bar:
@@ -393,6 +472,10 @@ def _training_argv(
                 "--gamma",
                 str(args.iql_gamma),
             ]
+            if getattr(args, "policy_weight_decay", None) is not None:
+                argv += ["--policy-weight-decay", str(args.policy_weight_decay)]
+            if getattr(args, "policy_entropy_coef", None) is not None:
+                argv += ["--policy-entropy-coef", str(args.policy_entropy_coef)]
         if args.ent_coef is not None:
             argv += ["--ent-coef", str(args.ent_coef)]
     else:
@@ -421,10 +504,17 @@ def _training_argv(
             "qos_lambda_init",
             "qos_lambda_max",
             "qos_tolerance",
+            "gate_window",
+            "gate_temperature",
+            "qos_cost_tau",
         ):
             value = getattr(args, flag, None)
             if value is not None:
                 argv += ["--" + flag.replace("_", "-"), str(value)]
+        if getattr(args, "qos_cost_critic", False):
+            argv.append("--qos-cost-critic")
+        if not getattr(args, "safe_action_filter", True):
+            argv.append("--no-safe-action-filter")
     return argv
 
 
@@ -497,6 +587,12 @@ def _evaluation_argv(
         argv.append("--stochastic")
     if args.no_plots:
         argv.append("--no-plots")
+    if getattr(args, "skip_build", False):
+        argv.append("--skip-build")
+    if getattr(args, "state_variant", None) is not None:
+        argv += ["--state-variant", str(args.state_variant)]
+    if getattr(args, "state_calibration_file", None) is not None:
+        argv += ["--state-calibration-file", str(args.state_calibration_file)]
 
     # D1-D3 model used by the live ns-3 evaluation (ignored by the offline
     # replay, whose rewards are stored in the dataset).

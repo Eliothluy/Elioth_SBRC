@@ -1,5 +1,13 @@
 # PITCH_ORIENTADOR_RESULTADOS
 
+> **AVISO (25/11/2026):** todos os números de simulação deste documento vêm de runs com
+> `trafficModel=4`, que instala as fontes de tráfego nos UEs (**uplink**). O artigo define
+> o tráfego como **downlink**; nesse cenário a "vazão" medida (downlink das células NR) é
+> só feedback TCP, e as latências estão 10× altas (o KPM vem em 0,1 ms). O cenário foi
+> corrigido (`trafficModel=5`); as simulações correspondentes foram apagadas em 25/11 e
+> as campanhas estão sendo refeitas. Não use nenhum número daqui — ver "Scenario
+> direction" no AGENTS.md e `docs/plano_tecnico/validacao_sentido_trafego.md`.
+
 **Data:** 28 de outubro de 2026 · **Projeto:** Energy Saving em O-RAN com Offline RL (ns-3 real)
 **Papel:** documento executivo para o orientador — diagnóstico + solução em um único artigo (alvo: IEEE Transactions / conferência flagship).
 **Política de dados:** todos os números abaixo vêm exclusivamente dos artefatos reais do repositório — ns-3 via Gym, sem `--synthetic`. Nada foi simulado fora do ns-3 ou copiado de tabela agregada sem rastreio. Onde o treino final (E1/E2) ainda não rodou, há um placeholder `[TARGET EXP]` com o comportamento esperado.

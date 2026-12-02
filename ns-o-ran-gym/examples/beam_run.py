@@ -70,6 +70,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--num-steps", type=int, default=1000)
     parser.add_argument(
+        "--quantiles-file", default=None,
+        help="JSON {phi,psi,xi: [min, max]} with the uniform-quantile scale of the raw "
+             "reward components, measured on the baseline runs of the same scenario. "
+             "Default: the constants built into nsoran.drl.beam.",
+    )
+    parser.add_argument(
         "--bandit-seed", type=int, default=0, help="RNG seed of the bandit sampler."
     )
     parser.add_argument("--optimized", action="store_true")
@@ -79,6 +85,18 @@ def build_parser() -> argparse.ArgumentParser:
              "CMake configure/build step, like energy_saving.py --skip-build. "
              "Parallel campaigns must build once and then pass this flag.",
     )
+    parser.add_argument(
+        "--theta-metric",
+        choices=("prb", "tb"),
+        default="prb",
+        help="Metric used inside theta (prb=RRU.PrbUsedDl/139, tb=TB.TotNbrDl.1/tb_max).",
+    )
+    parser.add_argument(
+        "--tb-max",
+        type=float,
+        default=None,
+        help="Normalisation denominator B_max for --theta-metric tb (default: quantiles['tb_max'] or 1000).",
+    )
     return parser
 
 
@@ -87,12 +105,32 @@ def main(argv=None) -> int:
 
     from environments.es_env import EnergySavingEnv
 
+    quantiles = None
+    if args.quantiles_file:
+        with open(args.quantiles_file, "r", encoding="utf-8") as handle:
+            quantiles = {name: tuple(float(v) for v in par) for name, par in json.load(handle).items()}
+        print(f"Reward quantiles loaded from {args.quantiles_file}: {quantiles}")
+
+    if args.tb_max is not None:
+        tb_max = float(args.tb_max)
+    elif quantiles and "tb_max" in quantiles:
+        tb_entry = quantiles["tb_max"]
+        tb_max = float(tb_entry[-1]) if isinstance(tb_entry, (tuple, list)) else float(tb_entry)
+    else:
+        tb_max = 1000.0
+
     bandit_path = Path(args.bandit_state) if args.bandit_state else None
     if bandit_path is not None and bandit_path.exists():
         bandit = BeamBandit.load(bandit_path)
         print(f"Bandit state loaded from {bandit_path} (epoch {bandit.epoch})")
     else:
-        bandit = BeamBandit(BeamConfig(seed=args.bandit_seed))
+        bandit = BeamBandit(
+            BeamConfig(
+                seed=args.bandit_seed,
+                theta_metric=args.theta_metric,
+                tb_max=tb_max,
+            )
+        )
         print("Bandit initialized from scratch")
 
     with open(args.config, "r", encoding="utf-8") as handle:
@@ -130,9 +168,14 @@ def main(argv=None) -> int:
                     observation, _reward_env, terminated, truncated, info = env.step(action)
                     totals = info.get("raw_kpms", {}).get("totals", {})
                     cells = info.get("raw_kpms", {}).get("cells", {})
-                    prb = [cells.get(str(c), {}).get("prb_used", 0.0) for c in CELL_IDS]
-                    components = beam_components(totals, prb)
-                    r_beam, _norm = compute_beam_reward(components)
+                    theta_metric = args.theta_metric
+                    if theta_metric == "tb":
+                        sched = [cells.get(str(c), {}).get("tb_total", 0.0) for c in CELL_IDS]
+                        components = beam_components(totals, sched, denom=tb_max)
+                    else:
+                        prb = [cells.get(str(c), {}).get("prb_used", 0.0) for c in CELL_IDS]
+                        components = beam_components(totals, prb, denom=139.0)
+                    r_beam, _norm = compute_beam_reward(components, quantiles=quantiles)
                     if args.mode == "train":
                         bandit.update(bits, r_beam)
                     ep_reward += r_beam
@@ -150,7 +193,7 @@ def main(argv=None) -> int:
                         break
             finally:
                 env.close()
-        if bandit_path is not None:
+        if bandit_path is not None and args.mode == "train":
             bandit.save(bandit_path)
         summary_rows.append({
             "mode": args.mode, "episode": episode, "seed": seed,

@@ -78,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--optimized", action="store_true", help="Use the optimized ns-3 build."
     )
     parser.add_argument(
+        "--skip-build",
+        action="store_true",
+        help=(
+            "Skip ./ns3 configure+build in the environment (build must already "
+            "be up to date). Required when several workers start concurrently: "
+            "CMake/ninja are not concurrency-safe (D8-class race)."
+        ),
+    )
+    parser.add_argument(
         "--agent",
         default="PPO-2",
         help="Table I agent whose reward weights the environment uses.",
@@ -113,6 +122,7 @@ def main(argv=None) -> int:
         optimized=args.optimized,
         reward_weights=agent.weights,
         normalization=agent.normalization,
+        skip_build=bool(args.skip_build),
     )
 
     print(f"Policy: {args.policy} | agent: {agent.name} | seed: {args.seed}")

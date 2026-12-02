@@ -1869,6 +1869,49 @@ LteRlcAm::RlcPdusToRlcSdus(std::vector<LteRlcAm::RetxPdu> RlcPdus)
     CreateRlcSduBuffer();
 }
 
+/**
+ * Receive a PDU from the MAC: the receiving side of the AM RLC entity.
+ *
+ * Implements the receive side of TS 38.322, 5.1.3.2 (receiving window, reception
+ * buffer, reassembly of segmented AMD PDUs and in-sequence delivery to PDCP). In
+ * this fork the reassembly of a segmented PDU is done in the duplicate-SN branch
+ * below.
+ *
+ * Note on the correction of 2026-11-27 (the fix itself is in Buffer::AddAtEnd).
+ *
+ * Until then, closing the last segment of a PDU could abort the whole simulation:
+ *
+ *     NS_ASSERT failed, cond="m_data != start.m_data"      (buffer.cc:835)
+ *     Buffer::Iterator::Write <- Buffer::AddAtEnd <- Packet::AddAtEnd
+ *        <- LteRlcAm::DoReceivePdu <- MmWaveUeMac::DoReceivePhyPdu
+ *
+ * raised by the call
+ *
+ *     it->second.m_byteSegments.front()->AddAtEnd (*itSeg);
+ *
+ * when the two packets address one storage. The abort was deterministic: the
+ * paper-scenario run static_3_2_0_2_seed555 died at t = 9.611724998 s under the
+ * Gym environment and at the same instant when the binary was run standalone
+ * under gdb, which gave the frames above.
+ *
+ * Two ways lead to a shared storage here. The obvious one is the same Ptr<Packet>
+ * queued twice for one SN; the guard below keeps that from appending a packet to
+ * itself. It is not what caused the abort: with that guard alone, and every
+ * duplicate segment logged, the "same object" flag was 0 in every event of the
+ * diagnostic run, which still died at the same instant. The cause was two
+ * distinct packets that share storage, because MmWaveUeMac::DoReceivePhyPdu
+ * builds each RLC PDU of a transport block with p->CreateFragment () and a
+ * fragment keeps a handle on the parent's bytes. That case is fixed in
+ * Buffer::AddAtEnd, which copies the source first.
+ *
+ * The same diagnostic run showed how this fork's re-segmentation feeds the
+ * branch: the transmitter sends zero-length segments (4-byte PDUs carrying only
+ * the header) and the receiver takes them as "next in sequence" since their
+ * offset equals the last stored offset; up to 10 segments were stacked for one
+ * SN. That behaviour predates the correction and was left untouched: runs that
+ * completed with the previous library were rerun and every KPM source came out
+ * identical (ns-o-ran-gym/scripts/compara_runs_ab.py).
+ */
 void
 LteRlcAm::DoReceivePdu(LteMacSapUser::ReceivePduParameters rxPduParams)
 {
@@ -2035,6 +2078,7 @@ LteRlcAm::DoReceivePdu(LteMacSapUser::ReceivePduParameters rxPduParams)
                                 << rlcAmHeader.GetLastOffset() - rlcAmHeader.GetSegmentOffset());
                     LteRlcAmHeader lastSegHdr;
                     it->second.m_byteSegments.back()->PeekHeader(lastSegHdr);
+
                     if (rlcAmHeader.GetSegmentOffset() == lastSegHdr.GetLastOffset() ||
                         rlcAmHeader.GetSegmentOffset() + 32768 == lastSegHdr.GetLastOffset())
                     {
@@ -2052,6 +2096,24 @@ LteRlcAm::DoReceivePdu(LteMacSapUser::ReceivePduParameters rxPduParams)
                                 LteRlcAmHeader segHdr;
                                 (*itSeg)->RemoveHeader(segHdr);
                                 // totalBytes = segHdr.PopLengthIndicator ();
+                                if (*itSeg == it->second.m_byteSegments.front())
+                                {
+                                    // The same Ptr<Packet> sits twice in the list, and a
+                                    // packet cannot be appended to itself. This guard never
+                                    // fired in the diagnostic run of 2026-11-27 (see the
+                                    // note above DoReceivePdu): the abort seen there came
+                                    // from two distinct packets sharing one storage and
+                                    // is fixed in Buffer::AddAtEnd.
+                                    NS_LOG_UNCOND("RLC AM rx rnti " << m_rnti << " lcid "
+                                                    << (uint32_t)m_lcid << " t="
+                                                    << Simulator::Now().GetSeconds()
+                                                    << ": SN " << seqNumber
+                                                    << ", segment to merge is the same "
+                                                       "object as the first one ("
+                                                    << it->second.m_byteSegments.size()
+                                                    << " in the list); not appended");
+                                    continue;
+                                }
                                 it->second.m_byteSegments.front()->AddAtEnd(*itSeg);
                             }
                             // now delete all fragments after the first whole data field

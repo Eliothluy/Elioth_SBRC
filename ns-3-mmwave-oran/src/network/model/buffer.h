@@ -528,6 +528,10 @@ class Buffer
      * Add bytes at the end of the Buffer.
      * Any call to this method invalidates any Iterator
      * pointing to this Buffer.
+     *
+     * \p o may address the same storage as this Buffer (two fragments of one
+     * packet do). Its bytes are copied first in that case; see the note above
+     * the definition (correction of 2026-11-27).
      */
     void AddAtEnd(const Buffer& o);
     /**

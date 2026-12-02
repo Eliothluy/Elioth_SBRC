@@ -1,0 +1,144 @@
+{
+  "titulo": "Economia de energia em O-RAN sem quebrar o serviço",
+  "duracao_total_s": 120,
+  "cenas": [
+    {
+      "id": "s1",
+      "kicker": "ABERTURA",
+      "frases": [
+        {
+          "tts": "Fechar a loja derruba a conta de luz.",
+          "leg": "Fechar a loja derruba a conta de luz."
+        },
+        {
+          "tts": "E as vendas também caem.",
+          "leg": "E as vendas também caem."
+        },
+        {
+          "tts": "Duas propostas recentes, reproduzidas neste trabalho, cometem o mesmo erro.",
+          "leg": "Duas propostas recentes, reproduzidas neste trabalho, cometem o mesmo erro."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kicker": "O PROBLEMA",
+      "frases": [
+        {
+          "tts": "A rede tem sete células e sessenta e três usuários.",
+          "leg": "A rede tem 7 células e 63 usuários."
+        },
+        {
+          "tts": "A cada centésimo de segundo, um agente decide quais células desliga.",
+          "leg": "A cada 0,1 s, um agente decide quais células desliga."
+        },
+        {
+          "tts": "O problema está na nota que esse agente recebe: a qualidade de serviço é só um desconto pequeno dentro de uma soma ponderada.",
+          "leg": "O problema está na nota que o agente recebe: a qualidade de serviço é só um desconto pequeno numa soma ponderada."
+        },
+        {
+          "tts": "Nunca uma regra.",
+          "leg": "Nunca uma regra."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "kicker": "EVIDÊNCIA 1 · HEURÍSTICAS",
+      "frases": [
+        {
+          "tts": "Com as heurísticas de referência, a conta não fecha.",
+          "leg": "Com as heurísticas de referência, a conta não fecha."
+        },
+        {
+          "tts": "Entre as que desligam células, todas gastam mais energia por dado entregue do que deixar tudo ligado.",
+          "leg": "Todas as que desligam células gastam mais energia por dado entregue do que deixar tudo ligado."
+        },
+        {
+          "tts": "A pior chega a quase o dobro.",
+          "leg": "A pior chega a quase o dobro."
+        },
+        {
+          "tts": "A economia é tráfego que deixou de ser entregue.",
+          "leg": "A “economia” é tráfego que deixou de ser entregue."
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "kicker": "EVIDÊNCIA 2 · AGENTES DO ARTIGO BASE",
+      "frases": [
+        {
+          "tts": "Treinamos os agentes de reforço profundo do artigo de referência com mais de cinquenta mil transições geradas no simulador.",
+          "leg": "Treinamos os agentes de reforço profundo do artigo de referência com mais de 50 mil transições geradas no simulador."
+        },
+        {
+          "tts": "No teste ao vivo, cinco dos seis desligaram praticamente toda a rede: a vazão caiu de oitenta e três a cem por cento, com economia de energia de trinta e cinco a quarenta e dois por cento.",
+          "leg": "No teste ao vivo, 5 dos 6 desligaram praticamente toda a rede: vazão −83% a −100%, com “economia” de energia de 35% a 42%."
+        },
+        {
+          "tts": "O que restou nunca desligou uma célula.",
+          "leg": "O que restou nunca desligou uma célula."
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "kicker": "A PROPOSTA",
+      "frases": [
+        {
+          "tts": "Nossa proposta: transformar a qualidade de serviço em restrição.",
+          "leg": "Nossa proposta: transformar a qualidade de serviço em restrição."
+        },
+        {
+          "tts": "No treinamento, o prêmio de energia só é pago quando a vazão fica acima de um piso.",
+          "leg": "No treinamento, o prêmio de energia só é pago quando a vazão fica acima de um piso."
+        },
+        {
+          "tts": "Cada valor da multa gera um agente diferente, e juntos eles desenham a fronteira entre economia e serviço.",
+          "leg": "Cada valor da multa (λ) gera um agente; juntos, eles desenham a fronteira entre economia e serviço."
+        },
+        {
+          "tts": "O treinamento é feito antes, com dados do simulador.",
+          "leg": "O treinamento é feito antes, com dados do simulador."
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "kicker": "PRIMEIROS RESULTADOS · PARCIAIS",
+      "frases": [
+        {
+          "tts": "Os primeiros resultados ao vivo: sem multa, o nosso agente colapsa, como os do artigo base.",
+          "leg": "Primeiros resultados ao vivo: sem a multa (λ = 0), o agente colapsa, como os do artigo base."
+        },
+        {
+          "tts": "Quando há multa, o colapso desaparece.",
+          "leg": "Com a multa, o colapso desaparece."
+        },
+        {
+          "tts": "Mas, nas intensidades testadas até agora, também nunca desliga uma célula.",
+          "leg": "Mas, nas intensidades testadas até agora (λ ≥ 0,5), também nunca desliga uma célula."
+        },
+        {
+          "tts": "A restrição elimina o colapso.",
+          "leg": "A restrição elimina o colapso."
+        },
+        {
+          "tts": "Encontrar o ponto intermediário, com multas mais finas, é o próximo passo.",
+          "leg": "Encontrar o ponto intermediário, com multas mais finas, é o próximo passo."
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "kicker": "PERGUNTA DE PESQUISA",
+      "frases": [
+        {
+          "tts": "Quanto dá para economizar sem quebrar o serviço?",
+          "leg": "Quanto dá para economizar sem quebrar o serviço?"
+        }
+      ]
+    }
+  ]
+}

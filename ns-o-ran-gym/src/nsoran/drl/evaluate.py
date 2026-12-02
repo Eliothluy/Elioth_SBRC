@@ -160,16 +160,15 @@ def extract_step_metrics(
 ) -> Dict[str, Any]:
     """Extract the four paper KPMs from ``info`` or, as a proxy, from the state.
 
-    Observation layout: 7 cells x 12 KPMs + global ``bs_on`` (index 84).
+    When ``info`` supplies all five metrics (the normal contract of
+    :class:`~environments.es_env.EnergySavingEnv`), compact observation layouts
+    such as ``compact`` (70 dims) and ``compact78`` (78 dims) are handled
+    without error.  The 85-dim proxy fallback is only used when one or more
+    metrics are missing from ``info``.
     """
 
     _require_numpy()
     obs = np.asarray(observation, dtype=np.float64).reshape(-1)
-    if obs.size != STATE_DIM:
-        raise ValueError(
-            f"observation must have {STATE_DIM} features, got {obs.size}."
-        )
-    cells = obs[: N_CELLS * 12].reshape(N_CELLS, 12)
     info = info or {}
 
     sources: Dict[str, str] = {}
@@ -182,23 +181,38 @@ def extract_step_metrics(
             metrics[metric_name] = numeric
             sources[metric_name] = "info"
 
-    if "throughput" not in metrics:
-        metrics["throughput"] = float(cells[:, CELL_KPM_INDEX["throughput_dl"]].sum())
-        sources["throughput"] = "observation_proxy"
-    if "energy" not in metrics:
-        metrics["energy"] = float(cells[:, CELL_KPM_INDEX["energy"]].sum())
-        sources["energy"] = "observation_proxy"
-    if "rlf" not in metrics:
-        metrics["rlf"] = float(cells[:, CELL_KPM_INDEX["rlf_count"]].sum())
-        sources["rlf"] = "observation_proxy"
-    if "activation_cost" not in metrics:
-        metrics["activation_cost"] = float(
-            cells[:, CELL_KPM_INDEX["es_on_cost"]].sum()
-        )
-        sources["activation_cost"] = "observation_proxy"
-    if "bs_on" not in metrics:
-        metrics["bs_on"] = float(obs[GLOBAL_BS_ON_INDEX])
-        sources["bs_on"] = "observation_proxy"
+    missing = [
+        name
+        for name in ("throughput", "energy", "rlf", "activation_cost", "bs_on")
+        if name not in metrics
+    ]
+    if missing:
+        if obs.size != STATE_DIM:
+            raise ValueError(
+                f"observation must have {STATE_DIM} features when info does not "
+                f"provide all metrics (missing: {', '.join(missing)}), got "
+                f"{obs.size}."
+            )
+        cells = obs[: N_CELLS * 12].reshape(N_CELLS, 12)
+        if "throughput" not in metrics:
+            metrics["throughput"] = float(
+                cells[:, CELL_KPM_INDEX["throughput_dl"]].sum()
+            )
+            sources["throughput"] = "observation_proxy"
+        if "energy" not in metrics:
+            metrics["energy"] = float(cells[:, CELL_KPM_INDEX["energy"]].sum())
+            sources["energy"] = "observation_proxy"
+        if "rlf" not in metrics:
+            metrics["rlf"] = float(cells[:, CELL_KPM_INDEX["rlf_count"]].sum())
+            sources["rlf"] = "observation_proxy"
+        if "activation_cost" not in metrics:
+            metrics["activation_cost"] = float(
+                cells[:, CELL_KPM_INDEX["es_on_cost"]].sum()
+            )
+            sources["activation_cost"] = "observation_proxy"
+        if "bs_on" not in metrics:
+            metrics["bs_on"] = float(obs[GLOBAL_BS_ON_INDEX])
+            sources["bs_on"] = "observation_proxy"
 
     metrics["action"] = None if action is None else int(action)
     metrics["action_switches"] = (
@@ -604,8 +618,36 @@ def _default_scenario_config() -> Optional[Path]:
     return None
 
 
+def _inspect_checkpoint_env_metadata(
+    algo: str, model_path: Union[str, os.PathLike]
+) -> Dict[str, Any]:
+    """Read ``state_variant`` / ``state_calibration_file`` from a PyTorch checkpoint."""
+
+    normalized_algo = str(algo).lower()
+    path = Path(model_path)
+    if normalized_algo not in ("iql", "rem_dqn", "dqn", "rem-dqn"):
+        return {}
+    if not path.is_file() or path.suffix == ".zip":
+        return {}
+    try:
+        from .rem_dqn import _torch_load
+
+        payload = _torch_load(path, "cpu")
+    except Exception:
+        return {}
+    if not isinstance(payload, Mapping):
+        return {}
+    cfg = payload.get("config")
+    if not isinstance(cfg, Mapping):
+        return {}
+    return {
+        "state_variant": cfg.get("state_variant"),
+        "state_calibration_file": cfg.get("state_calibration_file"),
+    }
+
+
 def _environment_model_kwargs(args: Any) -> Dict[str, Any]:
-    """Translate the D1-D3 CLI flags into ``EnergySavingEnv`` keyword arguments."""
+    """Translate the D1-D3, state layout and build flags into ``EnergySavingEnv`` kwargs."""
 
     power_model: Dict[str, float] = {}
     for key, value in (
@@ -617,7 +659,22 @@ def _environment_model_kwargs(args: Any) -> Dict[str, Any]:
     ):
         if value is not None:
             power_model[key] = float(value)
-    return {
+
+    ckpt_meta = _inspect_checkpoint_env_metadata(
+        getattr(args, "algo", ""), getattr(args, "model", "")
+    )
+    state_variant = (
+        getattr(args, "state_variant", None)
+        or ckpt_meta.get("state_variant")
+        or "paper85"
+    )
+    state_cal = getattr(args, "state_calibration_file", None)
+    if state_cal is None:
+        ckpt_cal = ckpt_meta.get("state_calibration_file")
+        if ckpt_cal and Path(ckpt_cal).is_file():
+            state_cal = str(ckpt_cal)
+
+    kwargs: Dict[str, Any] = {
         "energy_model": getattr(args, "energy_model", "watts"),
         "power_model": power_model or None,
         "es_cost_mode": getattr(args, "es_cost_mode", "dense"),
@@ -625,7 +682,12 @@ def _environment_model_kwargs(args: Any) -> Dict[str, Any]:
         "per_cell_aggregation": getattr(args, "per_cell_aggregation", "mean"),
         "p_tx": float(getattr(args, "p_tx", 1.0)),
         "prb_total": float(getattr(args, "prb_total", 139.0)),
+        "state_variant": str(state_variant),
+        "skip_build": bool(getattr(args, "skip_build", False)),
     }
+    if state_cal is not None:
+        kwargs["state_calibration_file"] = str(state_cal)
+    return kwargs
 
 
 def make_ns3_env(
@@ -785,6 +847,22 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--optimized", action="store_true", help="Use the optimized ns-3 build."
+    )
+    parser.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="Reuse existing ns-3 build without running CMake configure/build.",
+    )
+    parser.add_argument(
+        "--state-variant",
+        choices=("full", "paper85", "compact", "compact78"),
+        default=None,
+        help="State layout override; defaults to the checkpoint config metadata.",
+    )
+    parser.add_argument(
+        "--state-calibration-file",
+        default=None,
+        help="State MinMaxNormalizer .npz override; defaults to checkpoint metadata.",
     )
 
     model_group = parser.add_argument_group("D1-D3 environment model (live ns-3)")

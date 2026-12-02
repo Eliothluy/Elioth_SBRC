@@ -15,7 +15,7 @@ dataset was used for any reported number.
 | Parameter | Value | Paper |
 |---|---|---|
 | `configuration` | 3 | 850 MHz, 20 MHz, ISD 1700 m |
-| `trafficModel` | 4 | 25 % TCP full buffer 20 Mbps, 25 % UDP bursty ~20 Mbps, 25 % TCP bursty 750 kb/s, 25 % TCP bursty 150 kb/s |
+| `trafficModel` | 5 | paper mix in the DOWNLINK: 25 % TCP full buffer 20 Mbps, 25 % UDP bursty ~20 Mbps, 25 % TCP bursty 750 kb/s, 25 % TCP bursty 150 kb/s (4 = the deprecated uplink variant, see AGENTS.md "Scenario direction") |
 | `positionAllocator` | 2 | paper uniform placement |
 | `ues` | 9 | 9 UEs per gNB → 63 UEs |
 | `simTime` | 10 s | 10 s |

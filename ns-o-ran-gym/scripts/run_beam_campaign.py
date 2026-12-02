@@ -25,6 +25,17 @@ REPO = Path(__file__).resolve().parents[1]
 PYTHON = REPO / ".venv" / "bin" / "python"
 
 
+def _optional(args: argparse.Namespace) -> list[str]:
+    extra: list[str] = []
+    if args.quantiles_file:
+        extra += ["--quantiles-file", args.quantiles_file]
+    if getattr(args, "theta_metric", "prb") != "prb":
+        extra += ["--theta-metric", str(args.theta_metric)]
+    if getattr(args, "tb_max", None) is not None:
+        extra += ["--tb-max", str(args.tb_max)]
+    return extra
+
+
 def train_command(args: argparse.Namespace) -> list[str]:
     command = [
         str(PYTHON), "examples/beam_run.py",
@@ -35,7 +46,7 @@ def train_command(args: argparse.Namespace) -> list[str]:
         "--config", args.config,
         "--ns3_path", args.ns3_path,
         "--output_folder", str(Path(args.output_root) / "train"),
-    ]
+    ] + _optional(args)
     if args.skip_build:
         command.append("--skip-build")
     return command
@@ -51,7 +62,7 @@ def eval_command(args: argparse.Namespace, seed: int) -> list[str]:
         "--config", args.config,
         "--ns3_path", args.ns3_path,
         "--output_folder", str(Path(args.output_root) / "eval"),
-    ]
+    ] + _optional(args)
     if args.skip_build:
         command.append("--skip-build")
     return command
@@ -82,6 +93,11 @@ def main() -> int:
     )
     parser.add_argument("--ns3_path",
                         default="/mnt/legitbet/elioth_sbrc/ns-3-mmwave-oran/")
+    parser.add_argument("--quantiles-file", default=None,
+                        help="JSON with the reward-component scale measured on the "
+                             "baseline runs; forwarded to every beam_run.py call.")
+    parser.add_argument("--theta-metric", choices=("prb", "tb"), default="prb")
+    parser.add_argument("--tb-max", type=float, default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 

@@ -707,6 +707,7 @@ def cell_kpis_from_dataframe(
         result = pd.DataFrame(0.0, index=pd.Index(cell_ids, name="nrCellId"),
                               columns=feature_columns)
         result["total_ues"] = [total_ues_fallback[cell] for cell in cell_ids]
+        result["tb_total"] = 0.0
         if energy_model == "watts":
             model = _resolve_power_model(power_model)
             states = cell_states or {}
@@ -851,6 +852,7 @@ def cell_kpis_from_dataframe(
     result["es_on_cost"] = 0.0
     result["cell_state"] = 1.0
     result["total_ues"] = total_ues.reindex(cell_ids).astype(float)
+    result["tb_total"] = transport_blocks.reindex(cell_ids).astype(float)
     result = result.fillna(0.0)
 
     if timestamp is not None:
@@ -1665,6 +1667,7 @@ class EnergySavingEnv(NsOranEnv):
                 for feature in STATE_FEATURES_PER_CELL
             }
             cells[str(cell)]["total_ues"] = float(row.get("total_ues", 0.0))
+            cells[str(cell)]["tb_total"] = float(row.get("tb_total", 0.0))
 
         totals = {
             "throughput": float(cell_df["throughput_dl"].sum()),

@@ -455,7 +455,8 @@ def test_paper_configuration_file():
 
     expected = {
         "configuration": [3],
-        "trafficModel": [4],
+        # 5 = the paper's mix in the DOWNLINK (4 puts the sources on the UEs).
+        "trafficModel": [5],
         "ues": [9],
         "simTime": [10],
         "indicationPeriodicity": [0.1],

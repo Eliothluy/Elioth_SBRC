@@ -320,6 +320,59 @@ def raw_reward_components_from_ns3_runs(
     return result
 
 
+def raw_observations_from_ns3_runs(
+    run_dirs: Iterable[Union[str, Path]],
+    *,
+    scenario_configuration: Optional[Mapping[str, Any]] = None,
+    config_path: Optional[Union[str, Path]] = None,
+    model: Optional[Union[EnvironmentModelConfig, Mapping[str, Any]]] = None,
+) -> np.ndarray:
+    """Collect the *raw* 85-dimensional unnormalised state vectors across runs.
+
+    Used by :mod:`examples.fit_state_calibration` so min-max state ranges can
+    be fitted exclusively on real training runs instead of relying on generous
+    hardcoded fallback bounds that compress features below ``0.1``.
+    """
+
+    from environments.es_env import STATE_DIM, EnergySavingEnv
+    from nsoran.datalake import SQLiteDatabaseAPI
+
+    model = resolve_environment_model(model)
+    if config_path is not None:
+        config = load_scenario_config(config_path)
+    else:
+        config = _normalise_config(scenario_configuration)
+
+    rows: List[np.ndarray] = []
+    for run_dir in run_dirs:
+        run_dir = Path(run_dir)
+        database = run_dir / "database.db"
+        if not database.is_file():
+            raise FileNotFoundError(f"No database.db found in {run_dir}")
+        environment = EnergySavingEnv(
+            ns3_path="",
+            scenario_configuration=config,
+            output_folder=str(run_dir),
+            optimized=False,
+            setup_sim=False,
+            **model.as_kwargs(),
+        )
+        num_ues = int(environment.scenario_configuration.get("ues", 0) or 0) or 9
+        datalake = SQLiteDatabaseAPI(str(run_dir), num_ues, debug=False)
+        environment.datalake = datalake
+        environment.reset_es_tracking()
+        for _step, timestamp in _indication_timestamps(datalake):
+            environment.last_timestamp = int(timestamp)
+            environment._get_obs()
+            raw_obs = (environment._last_raw or {}).get("raw_observation")
+            if raw_obs is not None:
+                rows.append(np.asarray(raw_obs, dtype=np.float64).reshape(STATE_DIM))
+
+    if not rows:
+        raise ValueError("No observations found in the given ns-3 runs.")
+    return np.asarray(rows, dtype=np.float64)
+
+
 def transitions_from_ns3_run(
     run_dir: Union[str, Path],
     *,
@@ -328,6 +381,7 @@ def transitions_from_ns3_run(
     reward_weights: Optional[Mapping[str, float]] = None,
     normalization: Optional[str] = None,
     calibration_file: Optional[Union[str, Path]] = None,
+    state_calibration_file: Optional[Union[str, Path]] = None,
     default_action: int = 127,
     model: Optional[Union[EnvironmentModelConfig, Mapping[str, Any]]] = None,
     state_variant: str = "full",
@@ -374,6 +428,9 @@ def transitions_from_ns3_run(
         reward_weights=reward_weights,
         normalization=normalization,
         calibration_file=calibration_file,
+        state_calibration_file=(
+            str(state_calibration_file) if state_calibration_file is not None else None
+        ),
         **model.as_kwargs(),
     )
     num_ues = int(environment.scenario_configuration.get("ues", 0) or 0)
@@ -467,6 +524,7 @@ def dataset_from_ns3_run(
     reward_weights: Optional[Mapping[str, float]] = None,
     normalization: Optional[str] = None,
     calibration_file: Optional[Union[str, Path]] = None,
+    state_calibration_file: Optional[Union[str, Path]] = None,
     validate: bool = True,
     model: Optional[Union[EnvironmentModelConfig, Mapping[str, Any]]] = None,
     state_variant: str = "full",
@@ -482,6 +540,7 @@ def dataset_from_ns3_run(
         reward_weights=reward_weights,
         normalization=normalization,
         calibration_file=calibration_file,
+        state_calibration_file=state_calibration_file,
         model=model,
         state_variant=state_variant,
     )
@@ -489,6 +548,11 @@ def dataset_from_ns3_run(
         load_scenario_config(config_path)
         if config_path is not None
         else _normalise_config(scenario_configuration)
+    )
+    resolved_state_cal = (
+        str(Path(state_calibration_file).resolve())
+        if state_calibration_file is not None
+        else None
     )
     dataset = OfflineDataset(
         observations=transitions["observations"],
@@ -507,6 +571,7 @@ def dataset_from_ns3_run(
             "config": _config_summary(config),
             "environment_model": model.summary(),
             "state_variant": state_variant,
+            "state_calibration_file": resolved_state_cal,
             "obs_dim": int(transitions["observations"].shape[1]),
             "state_feature_names": list(
                 state_feature_names_for_variant(state_variant)
@@ -524,6 +589,7 @@ def dataset_from_ns3_runs(
     reward_weights: Optional[Mapping[str, float]] = None,
     normalization: Optional[str] = None,
     calibration_file: Optional[Union[str, Path]] = None,
+    state_calibration_file: Optional[Union[str, Path]] = None,
     validate: bool = True,
     model: Optional[Union[EnvironmentModelConfig, Mapping[str, Any]]] = None,
     state_variant: str = "full",
@@ -557,6 +623,7 @@ def dataset_from_ns3_runs(
             reward_weights=reward_weights,
             normalization=normalization,
             calibration_file=calibration_file,
+            state_calibration_file=state_calibration_file,
             model=model,
             state_variant=state_variant,
         )
@@ -586,6 +653,11 @@ def dataset_from_ns3_runs(
             "run_labels must have one entry per run directory "
             f"({len(source_dirs)} runs, {len(labels)} labels)."
         )
+    resolved_state_cal = (
+        str(Path(state_calibration_file).resolve())
+        if state_calibration_file is not None
+        else None
+    )
     dataset = OfflineDataset(
         observations=np.concatenate(observations, axis=0),
         actions=np.concatenate(actions, axis=0),
@@ -604,6 +676,7 @@ def dataset_from_ns3_runs(
             "config": _config_summary(config),
             "environment_model": model.summary(),
             "state_variant": state_variant,
+            "state_calibration_file": resolved_state_cal,
             "obs_dim": int(np.concatenate(observations, axis=0).shape[1]),
             "state_feature_names": list(
                 state_feature_names_for_variant(state_variant)
@@ -620,6 +693,7 @@ __all__ = [
     "EnvironmentModelConfig",
     "resolve_environment_model",
     "raw_reward_components_from_ns3_runs",
+    "raw_observations_from_ns3_runs",
     "load_scenario_config",
     "transitions_from_ns3_run",
     "dataset_from_ns3_run",

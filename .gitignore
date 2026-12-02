@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .zcode/
+# Model download for the clef-flash probe (6.3 GB): not work, not versioned.
+clef_phase_a_dl/*.gguf
+# Narration audio and the rendered video: generated from docs/video sources.
+docs/video/voz/
+docs/video_proposta_2min.mp4

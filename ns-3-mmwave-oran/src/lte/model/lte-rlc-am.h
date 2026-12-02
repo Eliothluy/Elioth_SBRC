@@ -119,6 +119,16 @@ class LteRlcAm : public LteRlc
     virtual void DoNotifyHarqDeliveryFailure();
     virtual void DoNotifyDlHarqDeliveryFailure(uint8_t harqId);
     virtual void DoNotifyUlHarqDeliveryFailure(uint8_t harqId);
+    /**
+     * MAC SAP: receive a PDU, i.e. the receiving side of the AM RLC entity
+     *
+     * \param rxPduParams the LteMacSapUser::ReceivePduParameters
+     *
+     * Besides the TS 38.322 reception procedures, this fork reassembles segmented
+     * AMD PDUs here. The definition in lte-rlc-am.cc carries the note on the
+     * correction of 2026-11-27 (an abort in the reassembly, fixed in
+     * Buffer::AddAtEnd; a self-append guard stays here).
+     */
     virtual void DoReceivePdu(LteMacSapUser::ReceivePduParameters rxPduParams);
 
   private:

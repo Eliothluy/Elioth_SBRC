@@ -162,6 +162,14 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--state-calibration-file",
+        default=None,
+        help=(
+            "State MinMaxNormalizer .npz (see examples/fit_state_calibration.py). "
+            "Without it _DEFAULT_KPI_RANGES compresses several state features below 0.1."
+        ),
+    )
+    parser.add_argument(
         "--write-calibration",
         default=None,
         metavar="PATH",
@@ -292,6 +300,7 @@ def main(argv=None) -> int:
             reward_weights=agent.weights,
             normalization=agent.normalization,
             calibration_file=args.calibration_file,
+            state_calibration_file=args.state_calibration_file,
             validate=args.validate,
             model=model,
             state_variant=args.state_variant,
@@ -303,6 +312,7 @@ def main(argv=None) -> int:
             reward_weights=agent.weights,
             normalization=agent.normalization,
             calibration_file=args.calibration_file,
+            state_calibration_file=args.state_calibration_file,
             validate=args.validate,
             model=model,
             state_variant=args.state_variant,

@@ -1,0 +1,96 @@
+1
+00:00:00,700 --> 00:00:02,693
+Fechar a loja derruba a conta de luz.
+
+2
+00:00:02,993 --> 00:00:04,301
+E as vendas também caem.
+
+3
+00:00:04,601 --> 00:00:09,138
+Duas propostas recentes, reproduzidas neste trabalho, cometem o mesmo erro.
+
+4
+00:00:12,384 --> 00:00:16,032
+A rede tem 7 células e 63 usuários.
+
+5
+00:00:16,332 --> 00:00:20,387
+A cada 0,1 s, um agente decide quais células desliga.
+
+6
+00:00:20,687 --> 00:00:27,068
+O problema está na nota que o agente recebe: a qualidade de serviço é só um desconto pequeno numa soma ponderada.
+
+7
+00:00:27,368 --> 00:00:28,334
+Nunca uma regra.
+
+8
+00:00:30,607 --> 00:00:33,193
+Com as heurísticas de referência, a conta não fecha.
+
+9
+00:00:33,493 --> 00:00:39,058
+Todas as que desligam células gastam mais energia por dado entregue do que deixar tudo ligado.
+
+10
+00:00:39,358 --> 00:00:40,849
+A pior chega a quase o dobro.
+
+11
+00:00:41,149 --> 00:00:44,088
+A “economia” é tráfego que deixou de ser entregue.
+
+12
+00:00:46,361 --> 00:00:52,933
+Treinamos os agentes de reforço profundo do artigo de referência com mais de 50 mil transições geradas no simulador.
+
+13
+00:00:53,233 --> 00:01:03,586
+No teste ao vivo, 5 dos 6 desligaram praticamente toda a rede: vazão −83% a −100%, com “economia” de energia de 35% a 42%.
+
+14
+00:01:03,886 --> 00:01:05,919
+O que restou nunca desligou uma célula.
+
+15
+00:01:09,165 --> 00:01:12,835
+Nossa proposta: transformar a qualidade de serviço em restrição.
+
+16
+00:01:13,135 --> 00:01:17,591
+No treinamento, o prêmio de energia só é pago quando a vazão fica acima de um piso.
+
+17
+00:01:17,891 --> 00:01:23,671
+Cada valor da multa (λ) gera um agente; juntos, eles desenham a fronteira entre economia e serviço.
+
+18
+00:01:23,971 --> 00:01:27,011
+O treinamento é feito antes, com dados do simulador.
+
+19
+00:01:30,258 --> 00:01:35,471
+Primeiros resultados ao vivo: sem a multa (λ = 0), o agente colapsa, como os do artigo base.
+
+20
+00:01:35,771 --> 00:01:37,911
+Com a multa, o colapso desaparece.
+
+21
+00:01:38,211 --> 00:01:42,555
+Mas, nas intensidades testadas até agora (λ ≥ 0,5), também nunca desliga uma célula.
+
+22
+00:01:42,855 --> 00:01:44,649
+A restrição elimina o colapso.
+
+23
+00:01:44,949 --> 00:01:49,000
+Encontrar o ponto intermediário, com multas mais finas, é o próximo passo.
+
+24
+00:01:52,247 --> 00:01:54,534
+Quanto dá para economizar sem quebrar o serviço?
+

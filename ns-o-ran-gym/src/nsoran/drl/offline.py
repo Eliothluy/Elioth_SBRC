@@ -27,6 +27,7 @@ Table I configurations (``--apply-reward-config`` in the training CLI).
 
 from __future__ import annotations
 
+from collections import deque
 import json
 import os
 from dataclasses import dataclass, field, replace
@@ -53,6 +54,8 @@ except ImportError as exc:  # pragma: no cover - exercised only without deps
 from .config import (
     N_ACTIONS,
     STATE_DIM,
+    CmdpConfig,
+    compute_gated_reward,
     compute_reward,
     resolve_agent_config,
 )
@@ -313,6 +316,82 @@ class OfflineDataset:
                 "reward_agent": cfg.name,
                 "reward_weights": cfg.weights,
                 "reward_normalization": cfg.normalization,
+            },
+        )
+
+    def with_barrier_rewards(
+        self,
+        agent: Any,
+        tau_sla: float,
+        *,
+        gate_window: int = 10,
+        gate_temperature: Optional[float] = None,
+    ) -> "OfflineDataset":
+        """Rescore rewards per episode using the Eq. (5.1') SLA barrier gate.
+
+        Uses ``reward_components`` (normalised Eq. 2 terms) and
+        ``raw_components[:, 0]`` (raw throughput bytes/indication).  The
+        moving-average window is reset at the start of every episode in
+        ``episode_ids`` so transitions from distinct runs never leak into one
+        another.
+        """
+
+        if self.reward_components is None or self.raw_components is None:
+            raise ValueError(
+                "with_barrier_rewards requires both 'reward_components' and "
+                "'raw_components' in the dataset."
+            )
+        cmdp = CmdpConfig(
+            constraint_mode="barrier",
+            tau_sla=float(tau_sla),
+            gate_window=int(gate_window),
+            gate_temperature=gate_temperature,
+        )
+        cfg = resolve_agent_config(agent)
+        components = self.reward_components
+        raw_throughput = np.asarray(self.raw_components[:, 0], dtype=np.float64)
+
+        new_rewards = np.empty(len(self), dtype=np.float32)
+        gates = np.empty(len(self), dtype=np.float64)
+        episodes = np.asarray(self.episode_ids).reshape(-1)
+        unique_episodes = np.unique(episodes)
+
+        for ep in unique_episodes:
+            indices = np.flatnonzero(episodes == ep)
+            window: deque[float] = deque(maxlen=int(cmdp.gate_window))
+            for idx in indices:
+                window.append(float(raw_throughput[idx]))
+                window_mean = sum(window) / len(window)
+                gate = float(cmdp.gate_factor(window_mean))
+                gates[idx] = gate
+                new_rewards[idx] = float(
+                    compute_gated_reward(
+                        float(components[idx, 0]),
+                        float(components[idx, 1]),
+                        float(components[idx, 2]),
+                        float(components[idx, 3]),
+                        float(components[idx, 4]),
+                        cfg,
+                        gate_open=gate,
+                    )
+                )
+
+        return replace(
+            self,
+            rewards=new_rewards,
+            metadata={
+                **self.metadata,
+                "reward_agent": cfg.name,
+                "reward_weights": cfg.weights,
+                "reward_normalization": cfg.normalization,
+                "cmdp_mode": "barrier",
+                "barrier": cmdp.as_dict(),
+                "barrier_gate_open_fraction": (
+                    float((gates >= 0.5).mean()) if gates.size else 0.0
+                ),
+                "barrier_gate_mean": (
+                    float(gates.mean()) if gates.size else 0.0
+                ),
             },
         )
 
@@ -751,6 +830,17 @@ class OfflineReplayEnv(gym.Env):
             "truncated_at_dataset_boundary": truncated,
             "mode": self.mode,
         }
+        if self.dataset.raw_components is not None:
+            raw_row = self.dataset.raw_components[dataset_index]
+            info["raw_kpms"] = {
+                "totals": {
+                    "throughput": float(raw_row[0]),
+                    "energy": float(raw_row[1]),
+                    "rlf": float(raw_row[2]),
+                    "es_on_cost": float(raw_row[3]),
+                    "bs_on": float(raw_row[4]),
+                }
+            }
         return observation, reward, terminated, truncated, info
 
     def render(self) -> Optional[str]:

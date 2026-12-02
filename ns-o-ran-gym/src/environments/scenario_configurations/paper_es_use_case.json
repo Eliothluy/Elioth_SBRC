@@ -1,6 +1,6 @@
 {
   "configuration": [3],
-  "trafficModel": [4],
+  "trafficModel": [5],
   "positionAllocator": [2],
   "ues": [9],
   "simTime": [10],

@@ -806,7 +806,8 @@ def test_train_cli_cmdp_flags_default_off():
 
 
 def test_train_cli_cmdp_mode_gating(tmp_path):
-    """'barrier' e 'lagrangian' sem limiares falham antes de abrir o dataset."""
+    """'barrier' sem --qos-throughput-min e 'lagrangian'/'safe_iql' sem limiares
+    falham antes de abrir o dataset."""
     from nsoran.drl import train
 
     def namespace(*extra):
@@ -828,14 +829,22 @@ def test_train_cli_cmdp_mode_gating(tmp_path):
     # Nada foi criado: a validação do CMDP precede o carregamento do dataset.
     assert not (tmp_path / "saida").exists()
 
-    # SB3 PPO (ablação replay) ainda não recebe o lagrangiano (§8.1-A5).
+    # SB3 PPO (ablação replay) ainda não recebe o lagrangiano/safe_iql/barrier.
     parser = train.build_parser()
-    ppo_args = parser.parse_args(
-        [
-            "--algo", "ppo", "--agent", "PPO-2", "--dataset", "d.npz",
-            "--offline-algo", "replay",
-            "--cmdp-mode", "lagrangian", "--qos-throughput-min", "1",
-        ]
+    for mode in ("lagrangian", "safe_iql", "barrier"):
+        ppo_args = parser.parse_args(
+            [
+                "--algo", "ppo", "--agent", "PPO-2", "--dataset", "d.npz",
+                "--offline-algo", "replay",
+                "--cmdp-mode", mode, "--qos-throughput-min", "1",
+            ]
+        )
+        with pytest.raises(ValueError, match="replay"):
+            train._run(ppo_args)
+
+    # safe_iql também exige ao menos um limiar QoS.
+    safe_args = parser.parse_args(
+        ["--algo", "ppo", "--agent", "PPO-2", "--dataset", "d.npz", "--cmdp-mode", "safe_iql"]
     )
-    with pytest.raises(ValueError, match="replay"):
-        train._run(ppo_args)
+    with pytest.raises(ValueError, match="safe_iql"):
+        train._run(safe_args)

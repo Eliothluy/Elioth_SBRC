@@ -1,3 +1,7 @@
+> [!WARNING]
+> **OBSOLETO — CENÁRIO UPLINK (`trafficModel=4`, DELETADO EM 25/11/2026).**
+> Os números abaixo foram medidos nos runs antigos em sentido uplink (deletados em 25/11/2026) e **não** representam o cenário downlink do artigo (`trafficModel=5`). Consulte os resultados válidos do cenário corrigido em [`ns-o-ran-gym/examples/output/dl_v2/analysis/`](../ns-o-ran-gym/examples/output/dl_v2/analysis/).
+
 # Baselines recompostos a partir das execuções reais em ns-3
 
 Gerado por `analysis/recompute_baselines.py`. Cada linha vem de uma pasta de execução (`database.db` + `bsState.txt`) reprocessada por `examples/compare_runs.py::run_metrics` (janela integral; as estatísticas usam as 99 indicações do cenário de 10 s). Nenhum número desta tabela foi copiado de tabela agregada.
@@ -10,10 +14,10 @@ Modelo D1 (principal): potência EARTH macro por setor (P_0=130.0 W, P_tx,max=20
 
 | política | runs | throughput (média ± IC95) | energia (média ± IC95) | RLF médio | RLF máx | BS ligadas | Δthr % | Δenergia % | intensidade E/thr vs Always-On | latência PDCP p95 (ms) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| always_on | 5 | 74,732 ± 19,173 | 919.3 ± 1.5 | 7.59 | 18 | 7.00 | 0.00 | 0.00 | 1.000 | 202.9 |
-| static | 12 | 58,807 ± 7,853 | 803.3 ± 28.1 | 13.14 | 26 | 4.92 | -21.31 | -12.62 | 1.110 | 337.2 |
-| dynamic | 12 | 57,812 ± 6,855 | 812.3 ± 28.3 | 12.31 | 27 | 5.08 | -22.64 | -11.64 | 1.142 | 391.1 |
-| random | 5 | 28,654 ± 8,876 | 722.6 ± 40.1 | 18.79 | 48 | 3.50 | -61.66 | -21.39 | 2.050 | 817.3 |
+| always_on | 5 | 74,732 ± 19,173 | 919.3 ± 1.5 | 7.59 | 18 | 7.00 | 0.00 | 0.00 | 1.000 | 20.29 |
+| static | 12 | 58,807 ± 7,853 | 803.3 ± 28.1 | 13.14 | 26 | 4.92 | -21.31 | -12.62 | 1.110 | 33.72 |
+| dynamic | 12 | 57,812 ± 6,855 | 812.3 ± 28.3 | 12.31 | 27 | 5.08 | -22.64 | -11.64 | 1.142 | 39.11 |
+| random | 5 | 28,654 ± 8,876 | 722.6 ± 40.1 | 18.79 | 48 | 3.50 | -61.66 | -21.39 | 2.050 | 81.73 |
 
 `intensidade E/thr` = energia média por unidade de throughput médio, normalizada pelo valor do Always-On. Valores > 1 significam que a política gasta **mais** energia por bit entregue: a poupança absoluta vem de transportar menos tráfego, não de operar a rede de forma mais eficiente.
 
@@ -25,12 +29,12 @@ As tuplas do artigo têm efeitos muito diferentes; a média por política escond
 
 | política | tupla (N_On,P1,N_On,P2,N_Off) | runs | throughput | energia | RLF | BS ligadas | Δthr % | Δenergia % | E/thr vs Always-On | p95 lat (ms) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| static | 2-2-0-3 | 4 | 51,294 | 751.8 | 17.31 | 4.00 | -31.36 | -18.22 | 1.191 | 297.9 |
-| static | 3-2-0-2 | 5 | 59,786 | 808.5 | 11.79 | 5.00 | -20.00 | -12.05 | 1.099 | 399.4 |
-| static | 4-2-0-1 | 3 | 67,192 | 863.3 | 9.83 | 6.00 | -10.09 | -6.09 | 1.044 | 285.8 |
-| dynamic | 2-2-0-3 | 3 | 48,639 | 751.5 | 16.75 | 4.00 | -34.92 | -18.25 | 1.256 | 320.3 |
-| dynamic | 3-2-0-2 | 5 | 56,894 | 807.6 | 12.30 | 5.00 | -23.87 | -12.15 | 1.154 | 400.4 |
-| dynamic | 4-2-0-1 | 4 | 65,839 | 863.9 | 8.99 | 6.00 | -11.90 | -6.03 | 1.067 | 432.6 |
+| static | 2-2-0-3 | 4 | 51,294 | 751.8 | 17.31 | 4.00 | -31.36 | -18.22 | 1.191 | 29.79 |
+| static | 3-2-0-2 | 5 | 59,786 | 808.5 | 11.79 | 5.00 | -20.00 | -12.05 | 1.099 | 39.94 |
+| static | 4-2-0-1 | 3 | 67,192 | 863.3 | 9.83 | 6.00 | -10.09 | -6.09 | 1.044 | 28.58 |
+| dynamic | 2-2-0-3 | 3 | 48,639 | 751.5 | 16.75 | 4.00 | -34.92 | -18.25 | 1.256 | 32.03 |
+| dynamic | 3-2-0-2 | 5 | 56,894 | 807.6 | 12.30 | 5.00 | -23.87 | -12.15 | 1.154 | 40.04 |
+| dynamic | 4-2-0-1 | 4 | 65,839 | 863.9 | 8.99 | 6.00 | -11.90 | -6.03 | 1.067 | 43.26 |
 
 ## Execuções abortadas
 

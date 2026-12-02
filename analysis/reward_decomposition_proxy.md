@@ -1,3 +1,7 @@
+> [!WARNING]
+> **OBSOLETO — CENÁRIO UPLINK (`trafficModel=4`, DELETADO EM 25/11/2026).**
+> Os números abaixo foram medidos nos runs antigos em sentido uplink (deletados em 25/11/2026) e **não** representam o cenário downlink do artigo (`trafficModel=5`). Consulte os resultados válidos do cenário corrigido em [`ns-o-ran-gym/examples/output/dl_v2/analysis/`](../ns-o-ran-gym/examples/output/dl_v2/analysis/).
+
 # Decomposição do reward do artigo sobre dados reais
 
 

@@ -1,4 +1,4 @@
-"""Discrete Implicit Q-Learning (IQL) for offline cell sleep control.
+"""Discrete Implicit Q-Learning (IQL) and Safe-IQL for offline cell sleep control.
 
 Decision D4 of the approved plan: the five PPO rows of Table I are trained
 with a genuine offline RL algorithm instead of replaying PPO on a static
@@ -6,16 +6,20 @@ dataset (online PPO on a frozen replay buffer degenerates into reward-weighted
 behaviour cloning).  The DQN row keeps the paper's REM-DQN + CQL agent.
 
 The implementation follows Kostrikov, Nair & Levine, *Offline Reinforcement
-Learning with Implicit Q-Learning* (NeurIPS 2021), specialised to the finite
+Learning with Implicit Q-Learning* (ICLR 2022), specialised to the finite
 action space of this problem:
 
-* two Q-networks ``Q1``/``Q2`` trained with the usual Bellman error against a
-  slow target value network;
+* two Q-networks ``Q1``/``Q2`` with Polyak-averaged target networks
+  ``Q1_target``/``Q2_target`` trained with Bellman TD against online ``V(s')``;
 * a value network ``V`` trained with the expectile loss
-  ``|tau - 1[Q_min - V < 0]| * (Q_min - V)^2``, which approximates the
+  ``|tau - 1[Q_target_min - V < 0]| * (Q_target_min - V)^2``, approximating the
   ``tau``-quantile of the Q distribution without querying unseen actions;
 * a policy network trained with advantage-weighted regression (AWR),
-  ``exp(beta * (Q_min - V)) * log pi(a|s)``, clipped at ``max_weight``.
+  ``exp(beta * (Q_target_min - V)) * log pi(a|s)``, clipped at ``max_weight``,
+  with its own weight-decayed Adam optimiser;
+* optional Safe-IQL decoupled cost critics (``Qc1``, ``Qc2``, ``Vc``) trained on
+  raw QoS violation cost, policy-conditioned dual updates, and inference-time
+  safe action filtering.
 
 Training is fully offline: mini-batches come from an
 :class:`~nsoran.drl.offline.OfflineDataset` and no ns-3 process is involved.
@@ -84,6 +88,8 @@ class IQLConfig:
     max_weight: float = 100.0
     target_update: float = 0.005
     grad_clip: float = 10.0
+    policy_weight_decay: float = 1e-4
+    policy_entropy_coef: float = 0.0
 
     batch_size: int = DEFAULT_BATCH_SIZE
     device: str = "auto"
@@ -101,8 +107,16 @@ class IQLConfig:
     qos_lambda_max: float = 100.0
     qos_tolerance: float = 0.0
 
-    # State layout metadata used by the evaluator to slice live observations.
+    # Safe-IQL: decoupled cost critics Qc1/Qc2/Vc + policy-conditioned dual
+    # ascent + inference-time feasibility filter.  ``cost_tau`` < 0.5 learns the
+    # optimistic/safe lower expectile of cost (exact dual of reward tau > 0.5).
+    use_cost_critic: bool = False
+    cost_tau: float = 0.3
+    safe_action_filter: bool = True
+
+    # State layout/calibration metadata used by the evaluator on live ns-3.
     state_variant: str = "full"
+    state_calibration_file: Optional[str] = None
 
     def __post_init__(self) -> None:
         self.obs_dim = int(self.obs_dim)
@@ -124,13 +138,23 @@ class IQLConfig:
             raise ValueError("target_update must be in (0, 1].")
         if self.lr <= 0.0:
             raise ValueError("lr must be positive.")
+        if self.policy_weight_decay < 0.0:
+            raise ValueError("policy_weight_decay must be >= 0.")
+        if self.policy_entropy_coef < 0.0:
+            raise ValueError("policy_entropy_coef must be >= 0.")
+        if not 0.0 < self.cost_tau < 1.0:
+            raise ValueError("cost_tau must be in (0, 1).")
         if self.batch_size <= 0:
             raise ValueError("batch_size must be positive.")
         if self.gamma < 0.0 or self.gamma > 1.0:
             raise ValueError("gamma must be in [0, 1].")
         # E1 validation is delegated to QoSConstraint so the training CLI and
         # the evaluator reject the same invalid thresholds.
-        self.qos_constraint()
+        constraint = self.qos_constraint()
+        if self.use_cost_critic and constraint is None:
+            raise ValueError(
+                "use_cost_critic=True requires qos_throughput_min and/or qos_rlf_max."
+            )
 
     def qos_constraint(self) -> Optional[QoSConstraint]:
         """Return the E1 constraint, or ``None`` when QoS is disabled."""
@@ -178,7 +202,7 @@ def _mlp(input_dim: int, hidden_dims: Tuple[int, ...], output_dim: int) -> nn.Se
 
 
 class IQLAgent:
-    """Discrete Implicit Q-Learning agent (offline training only)."""
+    """Discrete Implicit Q-Learning (and Safe-IQL) agent (offline training only)."""
 
     def __init__(
         self,
@@ -212,25 +236,79 @@ class IQLAgent:
         self.q2 = _mlp(resolved.obs_dim, resolved.hidden_dims, resolved.n_actions).to(
             self.device
         )
+        self.q1_target = _mlp(
+            resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
+        ).to(self.device)
+        self.q2_target = _mlp(
+            resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
+        ).to(self.device)
+        self.q1_target.load_state_dict(self.q1.state_dict())
+        self.q2_target.load_state_dict(self.q2.state_dict())
+        self.q1_target.eval()
+        self.q2_target.eval()
+        for parameter in self.q1_target.parameters():
+            parameter.requires_grad_(False)
+        for parameter in self.q2_target.parameters():
+            parameter.requires_grad_(False)
+
         self.value = _mlp(resolved.obs_dim, resolved.hidden_dims, 1).to(self.device)
         self.policy = _mlp(
             resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
         ).to(self.device)
-        self.value_target = _mlp(
-            resolved.obs_dim, resolved.hidden_dims, 1
-        ).to(self.device)
-        self.value_target.load_state_dict(self.value.state_dict())
-        self.value_target.eval()
-        for parameter in self.value_target.parameters():
-            parameter.requires_grad_(False)
 
-        parameters = (
-            list(self.q1.parameters())
-            + list(self.q2.parameters())
-            + list(self.value.parameters())
-            + list(self.policy.parameters())
+        # Decoupled optimisers: weight decay regularises the AWR policy logits
+        # without distorting Q/V scale calibration.
+        self.q_optimizer = torch.optim.Adam(
+            list(self.q1.parameters()) + list(self.q2.parameters()),
+            lr=resolved.lr,
         )
-        self.optimizer = torch.optim.Adam(parameters, lr=resolved.lr)
+        self.v_optimizer = torch.optim.Adam(
+            self.value.parameters(),
+            lr=resolved.lr,
+        )
+        self.policy_optimizer = torch.optim.Adam(
+            self.policy.parameters(),
+            lr=resolved.lr,
+            weight_decay=resolved.policy_weight_decay,
+        )
+
+        # Safe-IQL cost critics: estimate cumulative QoS violations separately
+        # from reward so Q_r/V_r never shift with lambda updates.
+        self.qc1: Optional[nn.Sequential] = None
+        self.qc2: Optional[nn.Sequential] = None
+        self.qc1_target: Optional[nn.Sequential] = None
+        self.qc2_target: Optional[nn.Sequential] = None
+        self.vc: Optional[nn.Sequential] = None
+        self.cost_optimizer: Optional[torch.optim.Optimizer] = None
+        if resolved.use_cost_critic:
+            self.qc1 = _mlp(
+                resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
+            ).to(self.device)
+            self.qc2 = _mlp(
+                resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
+            ).to(self.device)
+            self.qc1_target = _mlp(
+                resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
+            ).to(self.device)
+            self.qc2_target = _mlp(
+                resolved.obs_dim, resolved.hidden_dims, resolved.n_actions
+            ).to(self.device)
+            self.qc1_target.load_state_dict(self.qc1.state_dict())
+            self.qc2_target.load_state_dict(self.qc2.state_dict())
+            self.qc1_target.eval()
+            self.qc2_target.eval()
+            for parameter in self.qc1_target.parameters():
+                parameter.requires_grad_(False)
+            for parameter in self.qc2_target.parameters():
+                parameter.requires_grad_(False)
+            self.vc = _mlp(resolved.obs_dim, resolved.hidden_dims, 1).to(self.device)
+            self.cost_optimizer = torch.optim.Adam(
+                list(self.qc1.parameters())
+                + list(self.qc2.parameters())
+                + list(self.vc.parameters()),
+                lr=resolved.lr,
+            )
+
         self.global_step = 0
         self._rng = np.random.default_rng(resolved.seed)
 
@@ -256,9 +334,26 @@ class IQLAgent:
         )
         if tensor.ndim == 1:
             tensor = tensor.unsqueeze(0)
-        q1 = self.q1(tensor)
-        q2 = self.q2(tensor)
-        return torch.minimum(q1, q2)
+        q1_net = self.q1_target if target else self.q1
+        q2_net = self.q2_target if target else self.q2
+        return torch.minimum(q1_net(tensor), q2_net(tensor))
+
+    @torch.no_grad()
+    def cost_values(
+        self, observations: Union[np.ndarray, torch.Tensor], *, target: bool = True
+    ) -> torch.Tensor:
+        """Return conservative ``max(Qc1, Qc2)`` discounted cost estimates."""
+
+        if not self.config.use_cost_critic or self.qc1 is None or self.qc2 is None:
+            raise RuntimeError("cost_values requires use_cost_critic=True.")
+        tensor = torch.as_tensor(
+            np.asarray(observations, dtype=np.float32), device=self.device
+        )
+        if tensor.ndim == 1:
+            tensor = tensor.unsqueeze(0)
+        qc1_net = self.qc1_target if (target and self.qc1_target is not None) else self.qc1
+        qc2_net = self.qc2_target if (target and self.qc2_target is not None) else self.qc2
+        return torch.maximum(qc1_net(tensor), qc2_net(tensor))
 
     @torch.no_grad()
     def value_of(self, observations: Union[np.ndarray, torch.Tensor]) -> torch.Tensor:
@@ -278,14 +373,16 @@ class IQLAgent:
         deterministic: bool = False,
         rng: Optional[np.random.Generator] = None,
     ) -> Union[int, np.ndarray]:
-        """Argmax policy action(s).
+        """Select greedy policy action(s), with optional Safe-IQL filtering.
 
-        IQL has no exploration schedule: ``step`` is accepted for API symmetry
-        with :class:`~nsoran.drl.rem_dqn.REMDQNAgent`, and ``deterministic`` is
-        ignored because the policy is deterministic in both modes.
+        When ``use_cost_critic`` and ``safe_action_filter`` are both enabled,
+        candidate actions whose normalised per-step expected cost
+        ``(1 - gamma) * max(Qc1_target, Qc2_target)`` exceeds
+        ``qos_tolerance`` are masked out; if every action violates the bound in
+        the current state, the lowest-cost action is chosen as a fallback.
         """
 
-        del step, deterministic
+        del step, deterministic, rng
         single = np.asarray(observation).ndim == 1
         observations = np.atleast_2d(np.asarray(observation, dtype=np.float32))
         if observations.shape[1] != self.config.obs_dim:
@@ -293,15 +390,28 @@ class IQLAgent:
                 f"observation must have {self.config.obs_dim} features, got "
                 f"{observations.shape[1]}."
             )
-        if rng is None:
-            actions = self.policy(
-                torch.as_tensor(observations, device=self.device)
-            ).argmax(dim=1)
+        obs_tensor = torch.as_tensor(observations, device=self.device)
+        logits = self.policy(obs_tensor)
+        if (
+            self.config.use_cost_critic
+            and self.config.safe_action_filter
+            and self.qos_constraint is not None
+            and self.qc1_target is not None
+            and self.qc2_target is not None
+        ):
+            scale = max(1.0 - float(self.config.gamma), 1e-3)
+            qc_all = torch.maximum(
+                self.qc1_target(obs_tensor), self.qc2_target(obs_tensor)
+            )
+            step_cost = scale * qc_all
+            feasible = step_cost <= float(self.config.qos_tolerance)
+            has_feasible = feasible.any(dim=1)
+            safe_logits = logits.masked_fill(~feasible, float("-inf"))
+            feasible_actions = safe_logits.argmax(dim=1)
+            fallback_actions = step_cost.argmin(dim=1)
+            actions = torch.where(has_feasible, feasible_actions, fallback_actions)
         else:
-            # Kept for interface compatibility; the policy is deterministic.
-            actions = self.policy(
-                torch.as_tensor(observations, device=self.device)
-            ).argmax(dim=1)
+            actions = logits.argmax(dim=1)
         values = actions.cpu().numpy().astype(np.int64)
         return int(values[0]) if single else values
 
@@ -375,17 +485,18 @@ class IQLAgent:
                 dtype=torch.float32,
                 device=self.device,
             )
-            # The Lagrangian penalty is the only difference between the E1
-            # objective and the unconstrained IQL objective.
-            tensors["rewards"] = rewards - self.lagrange.penalty(cost)
+            # In Safe-IQL the cost signal trains Qc1/Qc2/Vc instead of shifting
+            # reward rewards, preventing target instability under dual updates.
+            if not self.config.use_cost_critic:
+                tensors["rewards"] = rewards - self.lagrange.penalty(cost)
             tensors["qos_cost"] = cost
         return tensors
 
     def compute_losses(self, batch: Mapping[str, Any]) -> Dict[str, torch.Tensor]:
-        """Compute the Q, value and policy losses of one mini-batch.
+        """Compute the Q, value, optional cost-critic, and policy losses.
 
-        Public so the expectile/AWR losses can be unit-tested without a full
-        training loop.
+        Public so the expectile/AWR/Safe-IQL losses can be unit-tested without a
+        full training loop.
         """
 
         tensors = self._to_tensors(batch)
@@ -396,23 +507,24 @@ class IQLAgent:
         terminals = tensors["terminals"]
 
         with torch.no_grad():
-            q_next = torch.minimum(
-                self.q1(next_observations), self.q2(next_observations)
-            )
-            v_next = self.value_target(next_observations).reshape(-1)
+            v_next = self.value(next_observations).reshape(-1)
             bootstrap = rewards + self.config.gamma * (1.0 - terminals) * v_next
 
-        q1_all = self.q1(observations)
-        q2_all = self.q2(observations)
-        q1 = q1_all.gather(1, actions).reshape(-1)
-        q2 = q2_all.gather(1, actions).reshape(-1)
-
+        q1 = self.q1(observations).gather(1, actions).reshape(-1)
+        q2 = self.q2(observations).gather(1, actions).reshape(-1)
         q_loss = 0.5 * (F.mse_loss(q1, bootstrap) + F.mse_loss(q2, bootstrap))
 
-        # Expectile regression of V on min(Q1, Q2).
-        q_min = torch.minimum(q1, q2)
+        # Canonical IQL expectile regression of V against target min(Q1_t, Q2_t).
+        with torch.no_grad():
+            q_min_target = (
+                torch.minimum(
+                    self.q1_target(observations), self.q2_target(observations)
+                )
+                .gather(1, actions)
+                .reshape(-1)
+            )
         value = self.value(observations).reshape(-1)
-        difference = q_min.detach() - value
+        difference = q_min_target - value
         expectile_weight = torch.where(
             difference > 0.0,
             torch.full_like(difference, self.config.tau),
@@ -420,26 +532,91 @@ class IQLAgent:
         )
         value_loss = (expectile_weight * difference.pow(2)).mean()
 
+        metrics: Dict[str, torch.Tensor] = {
+            "q_loss": q_loss,
+            "value_loss": value_loss,
+            "q_min_mean": q_min_target.mean(),
+            "value_mean": value.mean().detach(),
+        }
+
+        if self.config.use_cost_critic:
+            assert (
+                self.qc1 is not None
+                and self.qc2 is not None
+                and self.qc1_target is not None
+                and self.qc2_target is not None
+                and self.vc is not None
+            )
+            qos_cost = tensors["qos_cost"]
+            with torch.no_grad():
+                vc_next = self.vc(next_observations).reshape(-1)
+                cost_bootstrap = (
+                    qos_cost + self.config.gamma * (1.0 - terminals) * vc_next
+                )
+            qc1_a = self.qc1(observations).gather(1, actions).reshape(-1)
+            qc2_a = self.qc2(observations).gather(1, actions).reshape(-1)
+            qc_loss = 0.5 * (
+                F.mse_loss(qc1_a, cost_bootstrap) + F.mse_loss(qc2_a, cost_bootstrap)
+            )
+
+            with torch.no_grad():
+                qc_max_target_all = torch.maximum(
+                    self.qc1_target(observations), self.qc2_target(observations)
+                )
+                qc_max_target = qc_max_target_all.gather(1, actions).reshape(-1)
+            vc_val = self.vc(observations).reshape(-1)
+            c_diff = qc_max_target - vc_val
+            c_weight = torch.where(
+                c_diff > 0.0,
+                torch.full_like(c_diff, self.config.cost_tau),
+                torch.full_like(c_diff, 1.0 - self.config.cost_tau),
+            )
+            vc_loss = (c_weight * c_diff.pow(2)).mean()
+
+            lam = float(self.lagrange.value) if self.lagrange is not None else 0.0
+            advantage = (
+                (q_min_target - value.detach()) - lam * (qc_max_target - vc_val.detach())
+            ).clamp(-50.0, 50.0)
+            metrics["qc_loss"] = qc_loss
+            metrics["vc_loss"] = vc_loss
+            metrics["qc_max_mean"] = qc_max_target.mean()
+            metrics["vc_mean"] = vc_val.mean().detach()
+        else:
+            qc_loss = None
+            vc_loss = None
+            qc_max_target_all = None
+            advantage = (q_min_target - value.detach()).clamp(-50.0, 50.0)
+
         # Advantage-weighted regression on the dataset actions.
-        advantage = (q_min.detach() - value.detach()).clamp(-50.0, 50.0)
         weights = torch.exp(self.config.beta * advantage).clamp(
             max=self.config.max_weight
         )
-        log_probabilities = F.log_softmax(self.policy(observations), dim=1)
+        policy_logits = self.policy(observations)
+        log_probabilities = F.log_softmax(policy_logits, dim=1)
         log_probability = log_probabilities.gather(1, actions).reshape(-1)
         policy_loss = -(weights * log_probability).mean()
+        if self.config.policy_entropy_coef > 0.0:
+            probs = log_probabilities.exp()
+            entropy = -(probs * log_probabilities).sum(dim=1).mean()
+            policy_loss = policy_loss - float(self.config.policy_entropy_coef) * entropy
+        else:
+            probs = None
 
         total_loss = q_loss + value_loss + policy_loss
-        metrics = {
-            "q_loss": q_loss,
-            "value_loss": value_loss,
-            "policy_loss": policy_loss,
-            "total_loss": total_loss,
-            "q_min_mean": q_min.mean().detach(),
-            "value_mean": value.mean().detach(),
-            "advantage_mean": advantage.mean().detach(),
-            "weight_mean": weights.mean().detach(),
-        }
+        if qc_loss is not None and vc_loss is not None:
+            total_loss = total_loss + qc_loss + vc_loss
+            with torch.no_grad():
+                action_probs = F.softmax(policy_logits, dim=1) if probs is None else probs
+                scale = max(1.0 - float(self.config.gamma), 1e-3)
+                policy_expected_cost = (
+                    scale * (action_probs * qc_max_target_all).sum(dim=1)
+                ).mean()
+            metrics["policy_expected_cost"] = policy_expected_cost
+
+        metrics["policy_loss"] = policy_loss
+        metrics["total_loss"] = total_loss
+        metrics["advantage_mean"] = advantage.mean().detach()
+        metrics["weight_mean"] = weights.mean().detach()
         if "qos_cost" in tensors:
             metrics["qos_cost_mean"] = tensors["qos_cost"].mean().detach()
             metrics["lagrange_multiplier"] = torch.as_tensor(
@@ -456,59 +633,132 @@ class IQLAgent:
         self.q2.eval()
         self.value.eval()
         self.policy.eval()
+        if self.config.use_cost_critic:
+            assert self.qc1 is not None and self.qc2 is not None and self.vc is not None
+            self.qc1.eval()
+            self.qc2.eval()
+            self.vc.eval()
         losses = self.compute_losses(batch)
         self.q1.train(was_training)
         self.q2.train(was_training)
         self.value.train(was_training)
         self.policy.train(was_training)
+        if self.config.use_cost_critic:
+            assert self.qc1 is not None and self.qc2 is not None and self.vc is not None
+            self.qc1.train(was_training)
+            self.qc2.train(was_training)
+            self.vc.train(was_training)
         return {key: float(value.detach().cpu()) for key, value in losses.items()}
 
     # -- optimisation --------------------------------------------------------
 
+    def _online_parameters(self) -> List[nn.Parameter]:
+        params: List[nn.Parameter] = (
+            list(self.q1.parameters())
+            + list(self.q2.parameters())
+            + list(self.value.parameters())
+            + list(self.policy.parameters())
+        )
+        if self.config.use_cost_critic and self.qc1 is not None and self.qc2 is not None and self.vc is not None:
+            params += (
+                list(self.qc1.parameters())
+                + list(self.qc2.parameters())
+                + list(self.vc.parameters())
+            )
+        return params
+
     def update(
-        self, batch: Mapping[str, Any], step: Optional[int] = None
+        self,
+        batch: Mapping[str, Any],
+        step: Optional[int] = None,
+        *,
+        record_lambda_history: bool = True,
     ) -> Dict[str, float]:
-        """One gradient update on the shared Q/V/policy objective."""
+        """One gradient update across decoupled critic, value, cost and policy nets."""
 
         del step
         self.q1.train()
         self.q2.train()
         self.value.train()
         self.policy.train()
+        if self.config.use_cost_critic:
+            assert self.qc1 is not None and self.qc2 is not None and self.vc is not None
+            self.qc1.train()
+            self.qc2.train()
+            self.vc.train()
+
         losses = self.compute_losses(batch)
-        self.optimizer.zero_grad(set_to_none=True)
+        self.q_optimizer.zero_grad(set_to_none=True)
+        self.v_optimizer.zero_grad(set_to_none=True)
+        self.policy_optimizer.zero_grad(set_to_none=True)
+        if self.cost_optimizer is not None:
+            self.cost_optimizer.zero_grad(set_to_none=True)
+
         losses["total_loss"].backward()
         if self.config.grad_clip and self.config.grad_clip > 0:
-            parameters = (
-                list(self.q1.parameters())
-                + list(self.q2.parameters())
-                + list(self.value.parameters())
-                + list(self.policy.parameters())
+            torch.nn.utils.clip_grad_norm_(
+                self._online_parameters(), self.config.grad_clip
             )
-            torch.nn.utils.clip_grad_norm_(parameters, self.config.grad_clip)
-        self.optimizer.step()
+        self.q_optimizer.step()
+        self.v_optimizer.step()
+        self.policy_optimizer.step()
+        if self.cost_optimizer is not None:
+            self.cost_optimizer.step()
+
         self.global_step += 1
         self.soft_update_target(self.config.target_update)
 
         metrics = {key: float(value.detach().cpu()) for key, value in losses.items()}
-        # Dual ascent: increase lambda while the batch violates the SLA and
-        # decrease it (bounded at zero) once the cost is below tolerance.
-        if self.lagrange is not None and "qos_cost_mean" in metrics:
-            self.lagrange.update(metrics["qos_cost_mean"])
-            metrics["lagrange_multiplier"] = float(self.lagrange.value)
+        # Dual ascent: Safe-IQL uses the expected cost of the learned policy
+        # pi(a|s), fixing offline dual divergence; standard Lagrangian falls
+        # back to the dataset batch cost.
+        if self.lagrange is not None:
+            dual_cost_key = (
+                "policy_expected_cost"
+                if self.config.use_cost_critic
+                else "qos_cost_mean"
+            )
+            if dual_cost_key in metrics:
+                self.lagrange.update(
+                    metrics[dual_cost_key], record_history=record_lambda_history
+                )
+                metrics["lagrange_multiplier"] = float(self.lagrange.value)
         metrics["global_step"] = float(self.global_step)
         return metrics
 
     @torch.no_grad()
     def update_target(self) -> None:
-        self.value_target.load_state_dict(self.value.state_dict())
+        self.q1_target.load_state_dict(self.q1.state_dict())
+        self.q2_target.load_state_dict(self.q2.state_dict())
+        if (
+            self.config.use_cost_critic
+            and self.qc1 is not None
+            and self.qc2 is not None
+            and self.qc1_target is not None
+            and self.qc2_target is not None
+        ):
+            self.qc1_target.load_state_dict(self.qc1.state_dict())
+            self.qc2_target.load_state_dict(self.qc2.state_dict())
 
     @torch.no_grad()
     def soft_update_target(self, tau: float) -> None:
-        for target_parameter, online_parameter in zip(
-            self.value_target.parameters(), self.value.parameters()
+        pairs = [
+            (self.q1_target, self.q1),
+            (self.q2_target, self.q2),
+        ]
+        if (
+            self.config.use_cost_critic
+            and self.qc1 is not None
+            and self.qc2 is not None
+            and self.qc1_target is not None
+            and self.qc2_target is not None
         ):
-            target_parameter.mul_(1.0 - tau).add_(online_parameter, alpha=tau)
+            pairs.extend([(self.qc1_target, self.qc1), (self.qc2_target, self.qc2)])
+        for target_net, online_net in pairs:
+            for target_parameter, online_parameter in zip(
+                target_net.parameters(), online_net.parameters()
+            ):
+                target_parameter.mul_(1.0 - tau).add_(online_parameter, alpha=tau)
 
     # -- persistence ---------------------------------------------------------
 
@@ -522,20 +772,42 @@ class IQLAgent:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         payload: Dict[str, Any] = {
-            "format_version": 1,
+            "format_version": 2,
             "algo": "iql",
             "config": self.config.as_dict(),
             "q1_state_dict": self.q1.state_dict(),
             "q2_state_dict": self.q2.state_dict(),
+            "q1_target_state_dict": self.q1_target.state_dict(),
+            "q2_target_state_dict": self.q2_target.state_dict(),
             "value_state_dict": self.value.state_dict(),
             "policy_state_dict": self.policy.state_dict(),
-            "value_target_state_dict": self.value_target.state_dict(),
             "global_step": self.global_step,
         }
+        if self.config.use_cost_critic:
+            assert (
+                self.qc1 is not None
+                and self.qc2 is not None
+                and self.qc1_target is not None
+                and self.qc2_target is not None
+                and self.vc is not None
+            )
+            payload.update(
+                {
+                    "qc1_state_dict": self.qc1.state_dict(),
+                    "qc2_state_dict": self.qc2.state_dict(),
+                    "qc1_target_state_dict": self.qc1_target.state_dict(),
+                    "qc2_target_state_dict": self.qc2_target.state_dict(),
+                    "vc_state_dict": self.vc.state_dict(),
+                }
+            )
         if self.lagrange is not None:
             payload["lagrange_multiplier"] = self.lagrange.state_dict()
         if include_optimizer:
-            payload["optimizer_state_dict"] = self.optimizer.state_dict()
+            payload["q_optimizer_state_dict"] = self.q_optimizer.state_dict()
+            payload["v_optimizer_state_dict"] = self.v_optimizer.state_dict()
+            payload["policy_optimizer_state_dict"] = self.policy_optimizer.state_dict()
+            if self.cost_optimizer is not None:
+                payload["cost_optimizer_state_dict"] = self.cost_optimizer.state_dict()
         if extra:
             payload["extra"] = dict(extra)
         torch.save(payload, path)
@@ -561,20 +833,48 @@ class IQLAgent:
         agent.q2.load_state_dict(payload["q2_state_dict"])
         agent.value.load_state_dict(payload["value_state_dict"])
         agent.policy.load_state_dict(payload["policy_state_dict"])
-        if "value_target_state_dict" in payload:
-            agent.value_target.load_state_dict(payload["value_target_state_dict"])
+        if "q1_target_state_dict" in payload and "q2_target_state_dict" in payload:
+            agent.q1_target.load_state_dict(payload["q1_target_state_dict"])
+            agent.q2_target.load_state_dict(payload["q2_target_state_dict"])
         else:
             agent.update_target()
-        if "optimizer_state_dict" in payload:
-            try:
-                agent.optimizer.load_state_dict(payload["optimizer_state_dict"])
-                for optimizer_state in agent.optimizer.state.values():
-                    for key, value in optimizer_state.items():
-                        if isinstance(value, torch.Tensor):
-                            optimizer_state[key] = value.to(agent.device)
-            except (ValueError, KeyError):
-                # Inference only needs the network weights.
-                pass
+
+        if agent.config.use_cost_critic:
+            assert (
+                agent.qc1 is not None
+                and agent.qc2 is not None
+                and agent.qc1_target is not None
+                and agent.qc2_target is not None
+                and agent.vc is not None
+            )
+            if "qc1_state_dict" in payload and "qc2_state_dict" in payload:
+                agent.qc1.load_state_dict(payload["qc1_state_dict"])
+                agent.qc2.load_state_dict(payload["qc2_state_dict"])
+            if "vc_state_dict" in payload:
+                agent.vc.load_state_dict(payload["vc_state_dict"])
+            if "qc1_target_state_dict" in payload and "qc2_target_state_dict" in payload:
+                agent.qc1_target.load_state_dict(payload["qc1_target_state_dict"])
+                agent.qc2_target.load_state_dict(payload["qc2_target_state_dict"])
+            else:
+                agent.update_target()
+
+        for attr, key in (
+            ("q_optimizer", "q_optimizer_state_dict"),
+            ("v_optimizer", "v_optimizer_state_dict"),
+            ("policy_optimizer", "policy_optimizer_state_dict"),
+            ("cost_optimizer", "cost_optimizer_state_dict"),
+        ):
+            opt = getattr(agent, attr, None)
+            if opt is not None and key in payload:
+                try:
+                    opt.load_state_dict(payload[key])
+                    for optimizer_state in opt.state.values():
+                        for state_key, state_val in optimizer_state.items():
+                            if isinstance(state_val, torch.Tensor):
+                                optimizer_state[state_key] = state_val.to(agent.device)
+                except (ValueError, KeyError):
+                    # Inference only needs the network weights.
+                    pass
         agent.global_step = int(payload.get("global_step", 0))
         if agent.lagrange is not None and "lagrange_multiplier" in payload:
             agent.lagrange.load_state_dict(payload["lagrange_multiplier"])
@@ -604,6 +904,7 @@ def train_iql(
     eval_freq: int = DEFAULT_EVAL_FREQ,
     patience: int = DEFAULT_EARLY_STOP_PATIENCE,
     min_timesteps: int = DEFAULT_MIN_TIMESTEPS,
+    early_stop: bool = True,
     val_fraction: float = 0.1,
     seed: int = 0,
     log_freq: int = 1000,
@@ -611,12 +912,13 @@ def train_iql(
     verbose: int = 1,
     **config_overrides: Any,
 ) -> Dict[str, Any]:
-    """Train discrete IQL offline with validation-loss early stopping.
+    """Train discrete IQL (or Safe-IQL) offline with critic-loss checkpointing.
 
     ``total_timesteps`` is interpreted as the number of gradient updates
-    (offline training does not consume environment steps).  ``agent_config``
-    is the Table I reward configuration of the wrapped PPO agent; it is
-    recorded in the summary for traceability but does not affect training.
+    (offline training does not consume environment steps).  Model selection and
+    optional early stopping track ``validation_critic_loss = q_loss + value_loss``
+    (plus ``qc_loss + vc_loss`` when ``use_cost_critic=True``) so AWR policy-loss
+    drift does not trigger premature stopping before Q/V convergence.
     """
 
     if total_timesteps <= 0:
@@ -665,9 +967,13 @@ def train_iql(
     )
 
     agent = IQLAgent(config)
-    best_validation = float("inf")
+    best_validation_critic = float("inf")
+    best_validation_total = float("inf")
     evaluations_without_improvement = 0
     history: List[Dict[str, Any]] = []
+    lambda_checkpoints: List[float] = (
+        [float(agent.lagrange.value)] if agent.lagrange is not None else []
+    )
     best_path = output_dir / "best_model.pt"
     final_path = output_dir / "final_model.pt"
     started = time.time()
@@ -683,7 +989,7 @@ def train_iql(
 
     for step in range(1, int(total_timesteps) + 1):
         batch = train_buffer.sample(config.batch_size)
-        metrics = agent.update(batch, step=step)
+        metrics = agent.update(batch, step=step, record_lambda_history=False)
 
         should_evaluate = (
             step >= min_timesteps
@@ -691,13 +997,25 @@ def train_iql(
         )
         if should_evaluate:
             validation = agent.validation_loss(validation_batch)
-            improved = validation["total_loss"] < best_validation - 1e-9
+            val_critic = (
+                validation["q_loss"]
+                + validation["value_loss"]
+                + validation.get("qc_loss", 0.0)
+                + validation.get("vc_loss", 0.0)
+            )
+            best_validation_total = min(
+                best_validation_total, validation["total_loss"]
+            )
+            improved = val_critic < best_validation_critic - 1e-9
             if improved:
-                best_validation = validation["total_loss"]
+                best_validation_critic = val_critic
                 evaluations_without_improvement = 0
                 agent.save(best_path)
             else:
                 evaluations_without_improvement += 1
+
+            if agent.lagrange is not None:
+                lambda_checkpoints.append(float(agent.lagrange.value))
 
             record = {
                 "step": step,
@@ -708,20 +1026,32 @@ def train_iql(
                 "validation_q_loss": validation["q_loss"],
                 "validation_value_loss": validation["value_loss"],
                 "validation_policy_loss": validation["policy_loss"],
+                "validation_critic_loss": val_critic,
                 "validation_total_loss": validation["total_loss"],
-                "best_validation_total_loss": best_validation,
+                "best_validation_critic_loss": best_validation_critic,
+                "best_validation_total_loss": best_validation_total,
                 "evaluations_without_improvement": (
                     evaluations_without_improvement
                 ),
             }
+            if config.use_cost_critic:
+                record["train_qc_loss"] = metrics.get("qc_loss")
+                record["train_vc_loss"] = metrics.get("vc_loss")
+                record["validation_qc_loss"] = validation.get("qc_loss")
+                record["validation_vc_loss"] = validation.get("vc_loss")
+                record["policy_expected_cost"] = metrics.get("policy_expected_cost")
+                record["lagrange_multiplier"] = (
+                    None if agent.lagrange is None else float(agent.lagrange.value)
+                )
             history.append(record)
             if verbose:
                 print(
-                    f"[IQL] step {step}: val_total={validation['total_loss']:.6f} "
-                    f"best={best_validation:.6f} "
+                    f"[IQL] step {step}: val_critic={val_critic:.6f} "
+                    f"val_total={validation['total_loss']:.6f} "
+                    f"best_critic={best_validation_critic:.6f} "
                     f"no_improve={evaluations_without_improvement}/{patience}"
                 )
-            if evaluations_without_improvement >= patience:
+            if early_stop and evaluations_without_improvement >= patience:
                 stopped_early = True
                 if verbose:
                     print(
@@ -739,6 +1069,12 @@ def train_iql(
         if checkpoint_freq and step % checkpoint_freq == 0:
             agent.save(output_dir / f"checkpoint_step_{step}.pt")
 
+    if not best_path.exists():
+        agent.save(best_path)
+    if agent.lagrange is not None and (
+        not lambda_checkpoints or lambda_checkpoints[-1] != float(agent.lagrange.value)
+    ):
+        lambda_checkpoints.append(float(agent.lagrange.value))
     agent.save(final_path)
     summary = {
         "algo": "iql",
@@ -746,13 +1082,17 @@ def train_iql(
         "requested_steps": int(total_timesteps),
         "completed_steps": int(agent.global_step),
         "batch_size": int(config.batch_size),
+        "early_stop_enabled": bool(early_stop),
         "early_stopped": stopped_early,
         "evaluations_without_improvement": evaluations_without_improvement,
         "patience": int(patience),
         "min_timesteps": int(min_timesteps),
         "eval_freq": int(eval_freq),
+        "best_validation_critic_loss": (
+            None if not history else float(best_validation_critic)
+        ),
         "best_validation_total_loss": (
-            None if not history else float(best_validation)
+            None if not history else float(best_validation_total)
         ),
         "history": history,
         "best_model_path": str(best_path) if best_path.exists() else None,
@@ -769,8 +1109,10 @@ def train_iql(
                 "dataset": config.qos_constraint().summary(
                     dataset.raw_components
                 ),
+                "use_cost_critic": bool(config.use_cost_critic),
+                "safe_action_filter": bool(config.safe_action_filter),
                 "lambda_final": float(agent.lagrange.value),
-                "lambda_history": list(agent.lagrange.history),
+                "lambda_history": lambda_checkpoints,
             }
         ),
         "duration_seconds": round(time.time() - started, 3),

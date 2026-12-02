@@ -91,7 +91,10 @@ Entregas:
 1. Nova configuração `configuration=3` no `scenario-three`:
    - 850 MHz, 20 MHz, ISD 1700 m, 1 antena Tx/Rx, 7 gNBs (centro + 6 no anel),
      9 UEs por gNB (`ues=9` → 63 UEs).
-2. Novo `trafficModel=4` (mistura do artigo):
+2. Mistura de tráfego do artigo — **`trafficModel=5`** (downlink, como a Seção V do
+   artigo descreve). O `trafficModel=4` criado em 28/10 instalava as fontes nos UEs
+   (uplink); foi substituído em 25/11 e mantido apenas para reproduzir os runs antigos
+   (ver "Scenario direction" no AGENTS.md):
    - 25% TCP full-buffer 20 Mbps;
    - 25% UDP bursty ~20 Mbps;
    - 25% TCP bursty 750 kbps;

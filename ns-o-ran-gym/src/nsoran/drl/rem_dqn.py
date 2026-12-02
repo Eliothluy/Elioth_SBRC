@@ -82,6 +82,7 @@ class REMDQNConfig:
     qos_lambda_max: float = 100.0
     qos_tolerance: float = 0.0
     state_variant: str = "full"
+    state_calibration_file: Optional[str] = None
 
     def __post_init__(self) -> None:
         self.obs_dim = int(self.obs_dim)

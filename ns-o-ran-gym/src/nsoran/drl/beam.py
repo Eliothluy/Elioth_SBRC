@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
@@ -48,9 +48,11 @@ import numpy as np
 
 from .config import CELL_IDS, N_CELLS, cells_to_action
 
-#: Uniform-quantile scale (p0, p100) of the raw reward components measured on
-#: the real ns-3 baseline runs (``reward_calibration_d1d3.npz``; see
-#: ``analysis/reward_decomposition.md``).  Used to map each component to [0, 1].
+#: Uniform-quantile scale (p0, p100) of the raw reward components.  These values were
+#: measured on the runs of the deprecated uplink scenario (``trafficModel=4``); they are
+#: kept only as a placeholder for the unit tests.  For the paper scenario
+#: (``trafficModel=5``, downlink) always pass ``--quantiles-file`` with the scale measured
+#: on the baseline runs of the same scenario (``deriva_valores.py`` writes that file).
 DEFAULT_QUANTILES: dict[str, tuple[float, float]] = {
     "phi": (0.0, 130_258.0),   # aggregate DL throughput (bytes per indication)
     "psi": (0.0, 44.0),        # aggregate RLF count per indication
@@ -68,6 +70,8 @@ class BeamConfig:
     w_psi: float = 0.20
     w_xi: float = 0.10
     prb_max: float = 139.0
+    theta_metric: str = "prb"
+    tb_max: float = 1000.0
     epsilon0: float = 1.0
     epsilon_min: float = 0.05
     decay_epochs: int = 1000
@@ -114,7 +118,8 @@ class BeamBandit:
                 # argmax with uniform tie-break
                 best = np.flatnonzero(self.mu[cell] == self.mu[cell].max())
                 bits[cell] = int(self._rng.choice(best)) if best.size > 1 else int(best[0])
-        self.epoch += 1
+        if mode == "train":
+            self.epoch += 1
         return bits, cells_to_action(dict(zip(CELL_IDS, (int(b) for b in bits))))
 
     # -- learning (paper Eq. 6-7) --------------------------------------------
@@ -141,7 +146,11 @@ class BeamBandit:
     @classmethod
     def load(cls, path: Path | str) -> "BeamBandit":
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        bandit = cls(BeamConfig(**payload["config"]))
+        known = {field.name for field in fields(BeamConfig)}
+        cfg_values = {
+            k: v for k, v in payload.get("config", {}).items() if k in known
+        }
+        bandit = cls(BeamConfig(**cfg_values))
         bandit.mu = np.asarray(payload["mu"], dtype=float)
         bandit.counts = np.asarray(payload["counts"], dtype=np.int64)
         bandit.epoch = int(payload["epoch"])
@@ -155,18 +164,23 @@ class BeamBandit:
 def beam_components(
     totals: Mapping[str, Any],
     prb_used_per_cell: Sequence[float],
+    *,
+    denom: float = 139.0,
 ) -> dict[str, float]:
     """Raw BEAM components from the environment's ``raw_kpms``.
 
     ``totals`` is ``info["raw_kpms"]["totals"]`` (throughput/rlf/es_on_cost/
-    bs_on) and ``prb_used_per_cell`` the per-cell scheduled PRB counts
-    (``info["raw_kpms"]["cells"][c]["prb_used"]``, cells 2..8 in order).
+    bs_on) and ``prb_used_per_cell`` is the per-cell scheduling load vector
+    (scheduled PRBs normalised by ``139.0``, or ``tb_total`` normalised by
+    ``tb_max`` when ``theta_metric="tb"``).
     """
 
     n = len(prb_used_per_cell)
     if n == 0:
         raise ValueError("prb_used_per_cell must have one entry per cell")
-    b_bar = sum(prb_used_per_cell) / n / 139.0
+    if float(denom) <= 0.0:
+        raise ValueError("denom must be positive")
+    b_bar = sum(float(v) for v in prb_used_per_cell) / n / float(denom)
     sleep_ratio = 1.0 - float(totals.get("bs_on", n)) / n
     theta = b_bar + sleep_ratio  # paper Eq. 1-2, dimensionless in [0, 2]
     return {

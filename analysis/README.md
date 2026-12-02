@@ -1,5 +1,11 @@
 # `analysis/` — análise quantitativa dos dados reais
 
+> **AVISO (25/11/2026):** todas as tabelas desta pasta (`baseline_*.csv|md`,
+> `reward_decomposition*`, `reward_weights_sensitivity*`) vêm de simulações com
+> `trafficModel=4`, que carrega o tráfego em **uplink** — não é o cenário do artigo.
+> Essas simulações foram apagadas em 25/11/2026 e as tabelas serão geradas de novo
+> a partir de `ns-o-ran-gym/examples/output/dl_v2/`. Não use nenhum número daqui.
+
 Esta pasta contém os scripts e as tabelas derivadas das **execuções reais em ns-3**
 já existentes em `ns-o-ran-gym/examples/output/real_runs/`. Nada aqui usa dados
 sintéticos nem reutiliza tabelas agregadas do projeto: cada número é recalculado a

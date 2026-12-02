@@ -89,7 +89,9 @@ examples/output/real_runs/
 
 ## Cost and caveats
 
-* The paper scenario (`configuration=3`, `trafficModel=4`, 7 gNBs, 9 UEs per
+* The paper scenario (`configuration=3`, `trafficModel=5` since 2026-11-25 — the
+  runs described below used `trafficModel=4`, which carries the traffic in the
+  UPLINK; see "Scenario direction" in the root AGENTS.md; 7 gNBs, 9 UEs per
   gNB = 63 UEs, 10 s of simulation time) costs **about 50-60 minutes of wall
   time per run** on the default (non-optimized) ns-3 build of this workspace:
   one E2 indication (100 ms of simulation time) takes roughly 30-50 s of CPU.

@@ -76,6 +76,10 @@ def pdcp_latency_stats(run_dirs: list[Path]) -> dict:
     ``gnb_cu_up`` SQLite table used to drop these two columns, so this works
     for every run already on disk (6.237 samples per complete run =
     63 UEs x 99 indications).
+
+    ns-3 writes this KPM in units of 0.1 ms, the unit of TS 28.552
+    (``GetDlDelay(imsi, 3) / 1e5`` in ``lte-enb-net-device.cc``); the values
+    are converted to ms here.
     """
 
     column = "DRB.PdcpSduDelayDl(cellAverageLatency)"
@@ -93,7 +97,7 @@ def pdcp_latency_stats(run_dirs: list[Path]) -> dict:
             "pdcp_latency_p95": None,
             "pdcp_latency_samples": 0,
         }
-    arr = np.asarray(values, dtype=float)
+    arr = 0.1 * np.asarray(values, dtype=float)
     return {
         "pdcp_latency_median": float(np.median(arr)),
         "pdcp_latency_p95": float(np.percentile(arr, 95)),

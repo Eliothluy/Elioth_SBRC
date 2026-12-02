@@ -56,6 +56,8 @@ def test_greedy_eval_follows_argmax_without_updates():
     assert bits.tolist() == [1] * N_CELLS
     assert action == 127
     assert action == cells_to_action(dict(zip((2, 3, 4, 5, 6, 7, 8), bits.tolist())))
+    assert bandit.epoch == 10_000  # eval mode never advances training epoch
+    bandit.act(mode="train")
     assert bandit.epoch == 10_001
     bandit.update(bits, -5.0)  # caller must not update in eval; if it does:
     assert bandit.counts[0, 1] == 1  # documented: update only advances played arm
@@ -90,6 +92,42 @@ def test_beam_components_theta_literal():
     prb = [139.0] * 3 + [0.0] * 4
     comps = beam_components({"bs_on": 3}, prb)
     assert comps["theta"] == pytest.approx(0.5)
+
+    # transport-block denominator variant (literal BEAM Eq. 2)
+    tb_vals = [500.0] * N_CELLS
+    comps_tb = beam_components({"bs_on": N_CELLS}, tb_vals, denom=1000.0)
+    assert comps_tb["theta"] == pytest.approx(0.25)
+
+    with pytest.raises(ValueError, match="positive"):
+        beam_components({"bs_on": N_CELLS}, tb_vals, denom=0.0)
+
+
+def test_load_legacy_bandit_json_without_new_config_fields(tmp_path):
+    import json
+
+    legacy = {
+        "config": {
+            "n_cells": N_CELLS,
+            "w_phi": 0.51,
+            "w_theta": 0.19,
+            "w_psi": 0.2,
+            "w_xi": 0.1,
+            "prb_max": 139.0,
+            "epsilon0": 1.0,
+            "epsilon_min": 0.05,
+            "decay_epochs": 1000,
+            "seed": 0,
+            "unknown_legacy_key": 42,
+        },
+        "mu": [[0.0, 0.1]] * N_CELLS,
+        "counts": [[1, 2]] * N_CELLS,
+        "epoch": 495,
+    }
+    p = tmp_path / "legacy_bandit.json"
+    p.write_text(json.dumps(legacy), encoding="utf-8")
+    loaded = BeamBandit.load(p)
+    assert loaded.epoch == 495
+    assert loaded.config.theta_metric == "prb"
 
 
 def test_reward_signs_and_clipping():

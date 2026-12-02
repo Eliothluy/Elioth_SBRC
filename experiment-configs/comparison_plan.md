@@ -20,7 +20,7 @@ na fronteira energia–vazão–RLF?*
 | H3 | O algoritmo importa quando o dataset é fraco | BC-replay < IQL ≈ CQL em avaliação live com dataset Tier S; a diferença estreita no Tier M |
 | H4 | Economia sem QoS é tráfego não entregue | Nos pontos dos agentes da Eq. (2): E/thr > 1 e ΔThr < −ΔE (mesma diagonal 1:1 dos baselines) |
 | H5 | O custo computacional do offline é desprezível vs. simulação | treino ≤ 1 CPU-h/agente vs. ≥ 1,3 h-máquina por avaliação live (já medido: 0,63–0,71 CPU-h) |
-| H6 | Dormir células degrada latência além da vazão | p95 de `DRB.PdcpSduDelayDl` dos agentes Eq. (2) e baselines agressivos ≥ 2× Always-On (sinal já medido: Random p95 946 vs. 162 Always-On, 5,8×; Static (4,2,1) 267) |
+| H6 | Dormir células degrada latência além da vazão | p95 de `DRB.PdcpSduDelayDl` dos agentes Eq. (2) e baselines agressivos ≥ 2× Always-On (sinal já medido: Random p95 94,6 ms vs. 16,2 ms Always-On, 5,8×; Static (4,2,1) 26,7 ms) |
 
 Se H2 falhar (nenhum λ cumpre), o resultado reportado é a **fronteira de inviabilidade**
 (até onde dá para ir sem quebrar o SLA) — resultado negativo útil, declarado no
@@ -66,8 +66,14 @@ Se H2 falhar (nenhum λ cumpre), o resultado reportado é a **fronteira de invia
 ## 4. Métricas e critérios de aceitação (pré-registrados)
 
 **Primário (critério de sucesso da proposta):**
-ΔE ≥ +10% vs. Always-On **com** ΔThr ≥ −10% **e** RLF máx ≤ 2 UEs, IC95 (bootstrap
-10k) sobre 5 seeds de avaliação, ≥ 2 seeds de treino alcançando.
+ΔE ≥ +10% vs. Always-On **com** ΔThr ≥ −10% **e** outage (SINR<−5 dB) ≤ μ_AO + 1σ
+(**κ relativo ≈ 9,8 UEs** — A6: κ=2 absoluto é inviável, o Always-On opera a 7,59
+médio/18 máx; e não pior que a tupla 4-2-1), IC95 (bootstrap 10k) sobre 5 seeds de
+avaliação, ≥ 2 seeds de treino alcançando. **Estatística (D2/D3, auditoria de dados):**
+static e dynamic na mesma (tupla,seed) NÃO são independentes (4/15 pares idênticos,
+mesma realização de canal) → comparações entre políticas reportadas como pares
+pareados; Δthr entre tuplas tem Welch p=0,375 com n=3–5 → reportar sobreposição de
+ICs honesta (ΔE entre tuplas é sólido, t≈140 — energia determinística).
 
 **Secundários:**
 intensidade E/thr (alvo ≤ 1,05); **latência PDCP: mediana e p95 por run, critério
@@ -126,7 +132,7 @@ avaliação live ~90 min/run.
    efeito da calibração; a coluna de latência quantifica H6.
 2. **Fig. 3 definitiva:** fronteira com baselines (reais), agentes B2 (esperados na
    zona de colapso — confirmação de H1/H4) e os pontos CMDP (H2); **painel (b) da
-   mesma grade com ΔE × p95 de latência** (a Random em 946 vs. 162 do Always-On é o
+   mesma grade com ΔE × p95 de latência** (a Random em 94,6 ms vs. 16,2 ms do Always-On é o
    marcador da zona de colapso em latência).
 3. **Figura de custo computacional:** treino (CPU-h) vs. avaliação (h-máquina) por
    braço — o argumento de eficiência do offline.
@@ -145,5 +151,5 @@ avaliação live ~90 min/run.
 | Vazão com ±20 pp de ruído | 5 seeds + IC95; nenhuma conclusão single-seed (regra do `RELATORIO` §3.3) |
 | Dataset Tier M não cobrir ações de colapso para o CMDP punir | mistura `random-seconds` (já no plano) + relatório de cobertura de ações |
 | Comparação injusta com o artigo | contrato §2: B2 corrigido é o baseline que compete; B1 só quantifica o viés |
-| Latência: unidade/tradução errada | validar ms contra `lte_cu_up` (5 min) antes de publicar; cauda pesada → reportar mediana + p95, nunca só média |
-| Latência no treino (níveis 2/3) | **decisão revista com dados (29/10):** nos 34 runs, corr(p95\_lat, thr) $=-0{,}52$ e $R^2 = 0{,}27$ — a restrição de vazão **não** captura a cauda de latência (caso: `dynamic_4_2_0_1_seed559`, p95 = 936 ms com ~83% da vazão Always-On; chattering). Plano: **nível 2 no 2º ciclo** (estado `compact70+lat` = 77 dims, re-conversão offline, sem runs novos); **nível 3 via porta suave composta** (vazão E latência no mesmo gate da Eq. 5.1′ — sem virar grade $\lambda\times\lambda_{\text{lat}}$); $\lambda_{\text{lat}}$ independente só se o Tier M indicar |
+| Latência: unidade/tradução errada | validado em 25/11: o ns-3 grava `DRB.PdcpSduDelayDl` em unidades de 0,1 ms (unidade da TS 28.552), e `compare_runs.py` agora converte para ms; os valores publicados aqui antes dessa data estavam 10× altos; cauda pesada → reportar mediana + p95, nunca só média |
+| Latência no treino (níveis 2/3) | **decisão revista com dados (29/10):** nos 34 runs, corr(p95\_lat, thr) $=-0{,}52$ e $R^2 = 0{,}27$ — a restrição de vazão **não** captura a cauda de latência (caso: `dynamic_4_2_0_1_seed559`, p95 = 93,6 ms com ~83% da vazão Always-On; chattering). Plano: **nível 2 no 2º ciclo** (estado `compact70+lat` = 77 dims, re-conversão offline, sem runs novos); **nível 3 via porta suave composta** (vazão E latência no mesmo gate da Eq. 5.1′ — sem virar grade $\lambda\times\lambda_{\text{lat}}$); $\lambda_{\text{lat}}$ independente só se o Tier M indicar |

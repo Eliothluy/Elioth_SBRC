@@ -15,16 +15,95 @@ through the Gym environment: `examples/collect_run.py` (or `examples/energy_savi
 `examples/paper_runs/dataset_paper_scale_300k.npz` are pipeline smoke tests only —
 never a source of project results. Offline evaluation without `--ns3-path` merely
 replays recorded transitions; it does not replace running ns-3. **A 10 s paper
-simulation costs roughly 90 min of wall time on this machine** (one E2 indication of
-100 ms of simulation time takes ~50 s of wall time, mostly UE attachment), so budget
-for that instead of reaching for synthetic shortcuts. Unit tests with fake datalakes
-(`setup_sim=False`) are fine: they test code, not results.
+simulation costs roughly 75 min of wall time on this machine in the corrected scenario
+(42–45 s per E2 indication of 100 ms; measured on 2026-11-25)** and peaks below 1.1 GB of
+memory, so budget for that instead of reaching for synthetic shortcuts. Unit tests with
+fake datalakes (`setup_sim=False`) are fine: they test code, not results.
+
+## Scenario direction — the paper's traffic is DOWNLINK (corrected 2026-11-25)
+
+- **`trafficModel=4` is UPLINK.** It was added on 2026-10-28 by copying the
+  upstream pattern in which the OnOff *clients* sit on the UEs and send to the
+  remote host (`scenario-three.cc`: sinks `sinkHelper*.Install (remoteHost)`,
+  sources `clientHelper*.Install (ueNodes.Get (u))`). The paper (§V-A, p. 4) says
+  the opposite: *"The user's downlink traffic is a mixture of four heterogeneous
+  traffic models."*
+- **Validated on 2026-11-25 by three independent routes**, recorded in
+  `docs/plano_tecnico/validacao_sentido_trafego.md`: (1) the paper's own text;
+  (2) the simulator source; (3) the binary itself run with application-level
+  logging — with case 4 the senders are UE nodes and the only destination is the
+  remote host `1.0.0.2`; with case 5 the only sender is node 2 (remote host) and
+  the destinations are UE addresses. A fourth check: the paper's Fig. 3(a) puts
+  Always-On throughput at 12–30 Mbit/s; the corrected scenario gives 61–86 Mbit/s
+  (same order), the uplink one gave 6–7 Mbit/s of TCP feedback.
+- **`trafficModel=5` is the paper scenario**: the same four sources and rates
+  installed on the remote host, sending to sinks on the UEs. Every
+  `paper_es_use_case*.json` uses 5. Case 4 is kept only so the validation above
+  can be reproduced — never select it for a paper result.
+- **Simulator abort of 2026-11-27, fixed (`Buffer::AddAtEnd`).** The paper-scenario
+  run `static_3_2_0_2_seed555` aborted deterministically at t = 9.611724998 s with
+  `NS_ASSERT failed, cond="m_data != start.m_data"` (`buffer.cc:835`). The gdb
+  backtrace — the first hypothesis blamed `LteUeRrc::CopyRlcBuffers` and was wrong —
+  ends in the receiving side of the UE's RLC AM: `LteRlcAm::DoReceivePdu`
+  (`lte-rlc-am.cc`, the `front()->AddAtEnd(*itSeg)` of the segment reassembly),
+  reached from `MmWaveUeMac::DoReceivePhyPdu`. In this fork a fragment keeps a
+  handle on its parent's bytes (`Buffer::CreateFragment`, and `Packet::Copy` is
+  shallow), and the UE MAC builds every RLC PDU of a transport block with
+  `p->CreateFragment()`, so two distinct packets can share one storage; appending
+  one to the other then wrote the storage onto itself. `Buffer::AddAtEnd(const
+  Buffer&)` now copies the source first when both address the same storage and
+  says so on stderr (`Buffer::AddAtEnd: source and destination share one storage`).
+  A self-append guard left in `LteRlcAm::DoReceivePdu` never fired in the
+  diagnostic run (every event had a different object) — it is not what cures the
+  abort. Doc blocks above both definitions tell the whole story.
+  **Validation:** the run that always aborted completes the 10 s scenario; runs
+  that had completed with the previous library were rerun with the fix and every
+  KPM source came out identical (`scripts/compara_runs_ab.py`: cell state,
+  per-step KPMs, per-UE and per-cell KPMs, PDCP delay, DL/UL PDCP traces) —
+  always_on 555, dynamic_3_2_0_2 557 and static_2_2_0_3 555 with the RLC guard
+  alone, dynamic_3_2_0_2 557 with the full fix, the last two with the full fix
+  recorded in `examples/output/dl_v2/ab_fix2b/`. The same-library control is exact
+  too. So runs made before the fix stay valid. The successful rerun is registered
+  in `baselines/manifest.json` as the 40th baseline (same command, scenario and
+  seed); the three aborted attempts are in `baselines/_abortados/`.
+- **The uplink-campaign simulations were deleted on 2026-11-25** (124.8 GB), as
+  instructed: baseline campaign, Tier M dataset and runs, Table I and CMDP
+  trainings and evaluations, BEAM runs. All numbers quoted in older documents
+  (pitch, deck, video, plans, `analysis/*.csv|md`) come from those deleted runs
+  and are **not evidence about the paper** — they must not be reported as the
+  base paper's results, as measurements of F1–F3, or as tests of H2/H7. Only
+  `ns-o-ran-gym/examples/output/_registro_cenario_ul/` remains (campaign
+  scripts, manifests, logs; no performance data).
+- **Everything of the corrected scenario lives in
+  `ns-o-ran-gym/examples/output/dl_v2/`**: `baselines/` (40 runs),
+  `paper_beam/`, `dataset_runs/` (Tier M), `dataset_tierM_final.npz`,
+  `sla_values.json`, `beam_quantiles.json`, `training/`, `eval/`, `logs/`.
+  Never write corrected-scenario results anywhere else, and never mix them with
+  the `_registro_cenario_ul/` record.
+- **Relaunch chain (4 simulation slots, user decision of 2026-11-26):
+  `ns-o-ran-gym/scripts/chain_relanche2.sh`** (detached, resumable; `logs/<step>.ok`
+  marks finished steps). Its predecessor `chain_relanche.sh` ran the baselines
+  campaign, the SLA/BEAM derivation and started the BEAM training; the current script
+  waits for that training (1 slot, sequential by design — one persistent bandit), and
+  meanwhile the Tier M collection runs in the other 3 slots
+  (`collect_dataset_campaign.py --workers 3`, PID in `dataset_runs.pid`). It then
+  redoes the crashed baseline under gdb, runs the 5 BEAM evaluations (1 slot),
+  restarts the collection with 4 workers plus a second pass for runs that crash,
+  builds the dataset, trains and evaluates Table I (42 live runs) and the CMDP grid
+  (54 trainings, 54 live runs, 4 per lot), and writes the summary
+  (`scripts/summarize_tierM.py`). A run folder's direction can be checked from its
+  traces: in a case-4 run `UlE2PdcpStats*.txt` carries far more bytes than
+  `DlE2PdcpStats*.txt`; in a case-5 run it is the reverse, and the ns-3 banner in
+  `stderr` reads `traffic Model 5`.
 
 ## Layout and repository boundaries
 
-- **The root is not a git repository.** `ns-3-mmwave-oran/`, `ns-o-ran-gym/`, and
-  `oran-e2sim/` are three independent git repos (branches `master`, `main`, `develop`).
-  Run `git` inside the subproject you changed, not at the root.
+- **The root is a git repository** (`main`, remote `Eliothluy/Elioth_SBRC`) that
+  also tracks the subproject files as plain files, while `ns-3-mmwave-oran/`,
+  `ns-o-ran-gym/`, and `oran-e2sim/` are three independent nested git repos
+  (branches `master`, `main`, `develop`) with their own history and remotes. A
+  change inside a subproject therefore lives in two places: commit it in the
+  subproject, and commit the root separately when asked.
 - `ns-3-mmwave-oran/` — vendored ns-3.38 + mmWave/ns-O-RAN fork. Paper work lives in
   `scratch/scenario-three.cc`, `src/mmwave/helper/energy-heuristic.*`, and the LTE RRC
   handover guards. Local changes to `ns3`, `lte-enb-rrc.*`, and `sta-wifi-mac.h` are
@@ -37,8 +116,9 @@ for that instead of reaching for synthetic shortcuts. Unit tests with fake datal
 - Paper sources at the root: the original PDF `Design and Evaluation of Deep
   Reinforcement\nLearning for Energy Saving in Open RAN.pdf` (arXiv:2410.14021,
   accepted at IEEE CCNC 2025 — **the filename contains a literal newline** between
-  "Reinforcement" and "Learning", so escape it in shell commands), `Tradução.md`
-  (full Portuguese translation of the paper), and `PAPER_IMPLEMENTATION.md`
+  "Reinforcement" and "Learning", so escape it in shell commands),
+  `Tradução_Desing ad evaluetion.md` (full Portuguese translation of the paper;
+  the filename has spaces and a typo, so quote it), and `PAPER_IMPLEMENTATION.md`
   (Portuguese integration spec for this fork, organized as "Frentes" A–D:
   ns-3/ns-O-RAN, Gymnasium env, DRL, data/evaluation).
   `ns-o-ran-gym/examples/paper_runs/README.md` documents generated results and their
@@ -47,8 +127,10 @@ for that instead of reaching for synthetic shortcuts. Unit tests with fake datal
 ## Paper sources and key numbers
 
 Primary sources, in order of authority: the root PDF (arXiv:2410.14021, CCNC 2025),
-`Tradução.md` (Portuguese translation; its section structure mirrors the paper), and
-`PAPER_IMPLEMENTATION.md` (integration spec). Key numbers for quick reference:
+`Tradução_Desing ad evaluetion.md` (Portuguese translation; its section structure mirrors
+the paper; §V is around line 106), and
+`PAPER_IMPLEMENTATION.md` (integration spec; it predates the direction fix and still
+names `trafficModel=4` — see "Scenario direction"). Key numbers for quick reference:
 
 - Problem: an energy-saving xApp turns the RF front-ends of NR cells ON/OFF (sleep
   mode 1, 71 µs wake-up; RF equipment ≈ 65% of BS power draw).
@@ -72,8 +154,8 @@ Primary sources, in order of authority: the root PDF (arXiv:2410.14021, CCNC 202
   "sete gNBs adicionais", a minor internal inconsistency — the paper's N=7 counts the
   NR cells). 3GPP UMi Street-Canyon, FR1 850 MHz, 20 MHz bandwidth, 9 UEs per
   BS = 63 UEs, random-walk mobility at 2–4 m/s, simTime 10 s, E2 indication
-  periodicity 100 ms. Traffic mix: 25% TCP full-buffer (20 Mbps), 25% UDP bursty
-  (~20 Mbps), 50% TCP bursty (half 750 kb/s, half 150 kb/s).
+  periodicity 100 ms. Traffic mix (§V: **downlink** traffic): 25% TCP full-buffer
+  (20 Mbps), 25% UDP bursty (~20 Mbps), 50% TCP bursty (half 750 kb/s, half 150 kb/s).
 - Baselines: Always On; Random (uniform number of BSs off every 1 s); Static and
   Dynamic from [3] with tuples (N_On,P1, N_On,P2, N_Off) = (4,2,1), (3,2,2), (2,2,3),
   target SINR 13 dB, radius 2000 m, dynamic-TTT handover.
@@ -121,7 +203,7 @@ cd ns-o-ran-gym
 ```bash
 cd ns-3-mmwave-oran
 ./ns3 build          # CMake wrapper, not waf
-./ns3 run "scratch/scenario-three --configuration=3 --trafficModel=4 \
+./ns3 run "scratch/scenario-three --configuration=3 --trafficModel=5 \
   --positionAllocator=2 --ues=9 --simTime=10 \
   --indicationPeriodicity=0.1 --heuristicType=3 --e2nrEnabled=1"
 ```
@@ -140,8 +222,8 @@ cd ns-3-mmwave-oran
 - The default profile is built (`build/`, not `build/optimized/`).
   `EnergySavingEnv(..., optimized=True)` expects `build/optimized/`; keep
   `optimized=False` for the default build.
-- A 10 s paper simulation takes roughly 90 minutes of wall time (~50 s per 100 ms
-  indication); use short runs for smoke checks.
+- A 10 s paper simulation takes 68–73 min of wall time in the corrected scenario (measured
+  on the 40-run baseline campaign, 26/11); use short runs for smoke checks.
 - **`--e2nrEnabled=1` is mandatory for the paper scenario.** Without it ns-3 only
   writes the E2 KPM files of the LTE eNB (cell 1): the seven NR cells (2..8) produce
   no `cu-*-cell-*.txt` / `du-cell-*.txt` and every per-cell KPI of the 85-dimensional
@@ -171,10 +253,15 @@ cd ns-3-mmwave-oran
 - Evaluation without `--ns3-path` replays the offline dataset and does not let actions
   affect transitions. Do not present those metrics as policy performance.
 - `examples/paper_runs/dataset_paper_scale_300k.npz` is **synthetic**; its results
-  validate pipeline/scale, not the paper. Real-run artifacts are in
-  `examples/output/real_runs/`.
+  validate pipeline/scale, not the paper. Real-run artifacts of the corrected scenario
+  are in `examples/output/dl_v2/`.
 
 ## The research problem (the paper's central claim — lead with this everywhere)
+
+> *Validity note (2026-11-25): the real-run evidence for F1–F3 below was collected
+> with `trafficModel=4` (uplink — see "Scenario direction") and then deleted. The
+> critique of the base papers' own published numbers stands; our simulated
+> measurements are being redone on the corrected scenario.*
 
 **Problem.** State-of-the-art O-RAN cell-sleep control (Bordin CCNC 2025; BEAM
 NOMS 2026) formulates energy saving as scalar **reward maximization where QoS
@@ -214,6 +301,13 @@ SLA-floored Pareto) + solution = one unified paper.
 The article's contribution is a triangle: two reimplemented base papers vs our
 two proposals, everything on real ns-3 runs, results in **isolated folders**.
 
+> *Historical section. Every number below (κ, τ_SLA, the λ-grid outcomes, the Tabela-I
+> evaluation, the baseline campaign) came from `trafficModel=4` runs that were deleted
+> on 2026-11-25; the folders named here no longer exist. The design (Frentes, flags,
+> scripts) is still valid and is being re-run under `examples/output/dl_v2/` by
+> `scripts/chain_relanche.sh` (superseded by `scripts/chain_relanche2.sh`). Read "Scenario
+> direction" and "SLA grounding" first.*
+
 **Base papers under comparison (result folders):**
 
 - **#1 Bordin et al., CCNC 2025** (DOI 10.1109/CCNC54725.2025.10976108) — DRL
@@ -242,9 +336,10 @@ IQL agents; design audited adversarially in `docs/plano_tecnico/cmdp_design.md`
 c̄_D 0.0757 > δ 0.05 saturates λ at ~388k steps). Implemented behind flags:
 `--cmdp-mode/--qos-*` in the agent wrappers; grid runner
 `scripts/run_cmdp_lambda_grid.py`; acceptance: ΔE ≥ +10% with ΔThr ≥ −10% and
-RLF ≤ 2 (IC95, 5 eval seeds, ≥2 train seeds) — otherwise the deliverable is
-the infeasibility frontier. Open gap: `constraint_mode=barrier` (soft SLA
-gate, Eq. 5.1′) is designed but not wired into training yet.
+outage ≤ κ_rel ≈ μ_AO+1σ (≈ 9,8 UEs — **κ=2 absolute is infeasible**, the
+Always-On reference itself averages 7,59/max 18; auditoria A6) — otherwise the
+deliverable is the infeasibility frontier. Open gap: `constraint_mode=barrier`
+(soft SLA gate, Eq. 5.1′) is designed but not wired into training yet.
 
 **Proposal 2 — clef-flash (foundation policy zero-shot with SLA in the
 prompt), hypothesis H7.** `Cloudflare/clef-flash` (HF, Apache-2.0): decision
@@ -259,13 +354,35 @@ quantized to fit the GTX 1660 (6 GB); fallback if the joint-schema head does
 not survive quantization: Qwen3.5-9B base with the same protocol. Plan:
 `experiment-configs/proposals_plan.md`.
 
-**Campaign rules (hard-learned):** at most **3 concurrent ns-3 simulations**
-with the ZCode client active (an OOM at 6 workers killed everything on 29/10;
-machine has 15 GB RAM + 512 MB swap, each sim grows to ~2.3 GB); long campaigns
-run via detached `setsid`/`nohup` runners so they survive client crashes;
-results are aggregated only by `examples/compare_runs.py` (model D1 watts +
-PDCP latency p95 — `DRB.PdcpSduDelayDl` from `cu-up-cell-*.txt`, 6,237 samples
-per complete run).
+**Campaign rules (hard-learned):** at most **4 concurrent ns-3 simulations** with
+the ZCode client active (user decision of 26/11/2026). In the corrected scenario a
+simulation peaks at 0.63–1.04 GB, measured with `/usr/bin/time -v`, so four leave
+~9 GB free on the 15 GB machine. The old limit of 3 came from an OOM at 6 workers on
+29/10, when each simulation of the uplink scenario grew to ~2.3 GB — do not raise
+the limit on the basis of the old figures, measure again first, and keep the
+`--min-free-mb` guard of the runners. Never start two campaign runners on the same
+output folder. Long campaigns run via detached `setsid`/`nohup` runners so they
+survive client crashes; when stopping one, kill it by the PID of an exact
+`ps` match (a `pgrep -f` pattern matches your own shell) and remember that its
+`sleep` child keeps the `flock` for up to two minutes. A sentinel that polls
+`ps | grep <text>` never fires when <text> is part of its own command line
+(that cost another idle hour on 27/11): match an anchored regex such as
+`'^\.venv/bin/python scripts/x\.py'`. The jobs of the Tier M collector share its
+session, so `pkill -s <sid>` kills all of them: to free one slot, kill the PID
+tree of that one job. **The campaign is kept alive by
+`ns-o-ran-gym/scripts/zelador.sh`**, run by the user's crontab every 10 minutes and
+4 minutes after boot (installed on 2026-11-30, after two reboots on 28/11 left the
+machine idle for ~49 h). It relaunches the Tier M collector (4 workers) and
+`chain_relanche2.sh` whenever they are dead, unless `examples/output/dl_v2/PAUSAR`
+exists (deliberate stop), or the chain logged `: fim`, or it logged `cadeia parada`
+(a failed step: a human decides). Detached runners and in-session sentinels die with
+the machine; the zelador is the only mechanism that survives a reboot. To stop the
+campaign on purpose: `touch examples/output/dl_v2/PAUSAR`, then kill the chain and
+the collector's session. To resume: delete the file and run `bash scripts/zelador.sh`
+(or wait up to 10 minutes). The crontab sets the PATH because the collector's warm
+build needs `cmake`/`ninja` from `~/.local/bin`. Results are aggregated only
+by `examples/compare_runs.py` (model D1 watts + PDCP latency p95 in ms —
+`DRB.PdcpSduDelayDl` from `cu-up-cell-*.txt`, 6,237 samples per complete run).
 
 
 ### The example scripts (`ns-o-ran-gym/examples/`)
@@ -333,7 +450,7 @@ binary as `--key=value` (the env flattens `{k: [v]}` to `k=v`).
 | Key | `es_use_case.json` (default) | `paper_es_use_case.json` (paper) |
 |---|---|---|
 | `configuration` | 0 | 3 |
-| `trafficModel` | 3 | 4 |
+| `trafficModel` | 3 | 5 (downlink; 4 is the deprecated uplink variant) |
 | `positionAllocator` | — | 2 |
 | `ues` | 3 | 9 |
 | `simTime` | 10 | 10 |
@@ -385,8 +502,72 @@ hardcoded in Python as `es_actions_for_ns3.csv`).
   actions replayed from `EsActions.txt`, rewards from the `grafana` table),
   `evaluate.py` (live/offline evaluation, plots, CLI), and `train.py` (training CLI).
 
+## SLA grounding (read before quoting any threshold)
+
+`experiment-configs/sla_grounding.md` is the single source for where each SLA
+term comes from; it separates three kinds of origin:
+
+- **Normative (3GPP, latest Release 19 versions, read from the ETSI PDFs on
+  2026-11-25).** TS 23.501 V19.9.0, clause 5.7.3.4 and Table 5.7.4-1: the
+  simulator's default bearer is QCI 9 (`NGBR_VIDEO_TCP_DEFAULT`), whose packet
+  delay budget is **300 ms** with **98 % of the packets** inside it ("in
+  uncongested scenarios") and a packet error rate of 10⁻⁶. TS 28.552 V19.9.0
+  defines the measurements: §5.1.1.1.6 "DL delay between NG-RAN and UE" is the
+  quantity the ns-3 PDCP TX→RX delay represents; §5.1.1.3.1 `DRB.UEThpDl`
+  (kbit/s); §5.1.1.2.1 `RRU.PrbUsedDl` (0–100 %); §5.1.3.3.1 `DRB.PdcpSduDelayDl`
+  (0.1 ms, the delay *inside the CU-UP*).
+- **Published form, from papers with a DOI** (all four verified on Crossref):
+  PPO-EPO (IEEE ICC Workshops 2025, 10.1109/ICCWorkshops67674.2025.11162233)
+  gives the throughput-floor *form* `R̄_after ≥ δ·R̄_before` with no δ value;
+  Kairos (INFOCOM 2025, 10.1109/INFOCOM55648.2025.11044736) the tail-quantile
+  delay-constraint form; the base paper (CCNC 2025) the "max 2 UEs in RLF" band.
+- **Our declared choices:** δ ∈ {0.7, 0.8, 0.9} (primary 0.9) for the relative
+  throughput floor. No 3GPP norm guarantees a bit rate for a non-GBR bearer and
+  no paper publishes a numeric throughput floor for this scenario — say so.
+
+The numbers are derived from the corrected-scenario Always-On by
+`ns-o-ran-gym/scripts/deriva_valores.py` into `examples/output/dl_v2/sla_values.json`
+(τ_SLA = δ·μ_AO in bytes per 100-ms indication; accepted outage = μ+1σ of Always-On
+and the largest maximum of Static (4,2,1)). Measured on the 5 Always-On seeds of the
+baseline campaign (26/11): μ_AO = 965,904 bytes/indication (77.3 Mbit/s, TB bytes
+received at the UEs on the NR cells), floors 676,133 / 772,723 / 869,314; DL received
+at the UE PDCP 65.7 Mbit/s; packet-weighted delay p50 395 ms, p98 4.56 s; **only
+38–51 % of the downlink packets arrive within 300 ms** by the interval-mean estimator
+(55–63 % assuming an exponential spread inside each 100-ms interval — independent
+audit in `analysis/verificacao_dl/audita_runs_parte2.json`; either way far below the
+98 % the norm asks); outage mean 6.62, max 14. Two properties of the paper's mix in
+this fork, measured on those runs: the UDP group offers 95 % of the downlink load, so
+each TCP full-buffer UE receives ≈0.4 Mbit/s of its nominal 20 Mbit/s; and under the
+Random policy UEs stay associated with switched-off cells at ≈56 of the 99
+indications. The
+paper's traffic mix congests the network, so the normative latency requirement is not
+met even with every cell on. Report that; do not tune the SLA over it. The baseline
+table of the corrected scenario is `examples/output/dl_v2/analysis/baseline_summary.md`
+(40 runs: Static −23.4 % and Dynamic −24.3 % throughput vs. Always-On; the paper
+reports −23.5 % and −27.6 %). `run_cmdp_lambda_grid.py --qos-throughput-min` has no default
+any more on purpose: always pass the derived floor.
+
 ## Gotchas
 
+- **Latency unit.** `DRB.PdcpSduDelayDl(cellAverageLatency)` is written by ns-3 in
+  units of 0.1 ms — the unit of TS 28.552 (`GetDlDelay(imsi, 3) / 1e5` in
+  `lte-enb-net-device.cc:1215` and `mmwave-enb-net-device.cc:794`).
+  `compare_runs.pdcp_latency_stats()` converts to ms (since 2026-11-25); values
+  quoted before that date were 10× too high (the Always-On p95 is ≈20 ms, not
+  ≈200 ms). Per-UE latency exists only in `DlE2PdcpStats*.txt` (column `delay`
+  in seconds, the mean over the PDUs that were received);
+  `examples/output/training/metricas_por_usuario.py` turns those files into
+  per-user throughput and latency.
+- **Throughput column semantics.** The per-UE column labelled
+  `QosFlow.PdcpPduVolumeDL_Filter.UEID` in `du-cell-*.txt` is filled by the fork
+  with the sum of transport-block sizes received at the UE
+  (`mmwave-phy-trace.cc:262`, `params.m_tbSize`), in bytes per indication window
+  — not with PDCP bytes, kbit or a rate. That sum over the seven NR cells is the
+  environment's throughput.
+- **Per-UE PDCP files come in pairs that repeat the same bytes.** `DlE2PdcpStats.txt`
+  and `DlE2PdcpStatsLte.txt` (and the `Ul` pair) hold the same UE-interval rows with
+  the same byte counts (e.g. 254,140 bytes in both for one UDP UE at 20 Mbps): read
+  one file per direction, never add them. `delay` there is in seconds.
 - Hardcoded absolute paths remain in `examples/energy_saving.py`
   (`/mnt/legitbet/...`) and the two legacy tests (`/workspace/...`). Always pass explicit
   `--ns3_path`, `--config`, and `--output_folder` rather than relying on defaults.

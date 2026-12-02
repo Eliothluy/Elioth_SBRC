@@ -37,6 +37,7 @@ def build_command(args: argparse.Namespace, lam: float, seed: int) -> tuple[list
         "--batch-size", str(args.batch_size),
         "--seed", str(seed),
         "--quiet",
+        "--device", str(args.device),
         "--output-dir", str(output_dir),
         "--cmdp-mode", "lagrangian",
         # A3: dual congelado — lambda fixo por treino; A4: teto 10.
@@ -48,6 +49,12 @@ def build_command(args: argparse.Namespace, lam: float, seed: int) -> tuple[list
         cmd += ["--qos-throughput-min", str(args.qos_throughput_min)]
     if args.qos_rlf_max is not None:
         cmd += ["--qos-rlf-max", str(args.qos_rlf_max)]
+    if args.qos_throughput_scale is not None:
+        cmd += ["--qos-throughput-scale", str(args.qos_throughput_scale)]
+    if args.qos_rlf_scale is not None:
+        cmd += ["--qos-rlf-scale", str(args.qos_rlf_scale)]
+    if args.no_early_stop:
+        cmd.append("--no-early-stop")
     return cmd, output_dir
 
 
@@ -65,10 +72,17 @@ def main() -> int:
     parser.add_argument("--lambda-lr", type=float, default=0.0,
                         help="0 (default) freezes lambda: the A3 fixed grid.")
     parser.add_argument("--lambda-max", type=float, default=10.0, help="A4 cap.")
-    parser.add_argument("--qos-throughput-min", type=float, default=53_680.0,
-                        help="tau_SLA in raw ns-3 units (cmdp_design.md Sec. 2).")
+    parser.add_argument("--qos-throughput-min", type=float, default=None,
+                        help="tau_SLA em bytes crus por indicacao. Sem padrao: derive de "
+                             "examples/output/dl_v2/sla_values.json (scripts/deriva_valores.py); "
+                             "os valores do cenario antigo (uplink) nao valem.")
     parser.add_argument("--qos-rlf-max", type=float, default=None)
+    parser.add_argument("--qos-throughput-scale", type=float, default=None)
+    parser.add_argument("--qos-rlf-scale", type=float, default=None)
+    parser.add_argument("--no-early-stop", action="store_true")
     parser.add_argument("--output-root", default="examples/output/training/cmdp_grid")
+    parser.add_argument("--device", default="cuda",
+                        help="Torch device forwarded to every training (cuda/cpu/auto).")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

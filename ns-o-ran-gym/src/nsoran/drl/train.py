@@ -116,6 +116,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stop after N evaluations without improvement (default 4).",
     )
     parser.add_argument(
+        "--no-early-stop",
+        dest="early_stop",
+        action="store_false",
+        help="Disable validation early stopping in IQL (keeps saving best_model.pt).",
+    )
+    parser.set_defaults(early_stop=True)
+    parser.add_argument(
         "--min-timesteps",
         type=int,
         default=DEFAULT_MIN_TIMESTEPS,
@@ -200,6 +207,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="IQL soft target update rate (default 0.005).",
     )
     parser.add_argument(
+        "--policy-weight-decay",
+        type=float,
+        default=1e-4,
+        help="IQL AWR policy AdamW/Adam L2 weight decay (default 1e-4).",
+    )
+    parser.add_argument(
+        "--policy-entropy-coef",
+        type=float,
+        default=0.0,
+        help="Optional entropy regulariser added to IQL policy loss (default 0).",
+    )
+    parser.add_argument(
         "--target-update-freq",
         type=int,
         default=1000,
@@ -234,36 +253,66 @@ def build_parser() -> argparse.ArgumentParser:
     # Default --cmdp-mode none: a Eq. (2) do paper é usada intacta.
     parser.add_argument(
         "--cmdp-mode",
-        choices=("none", "lagrangian", "barrier"),
+        choices=("none", "lagrangian", "barrier", "safe_iql"),
         default="none",
         help=(
             "Modo de restrição QoS do E1: 'lagrangian' penaliza o alvo TD "
-            "com lambda * custo hinge (REM-DQN e IQL, design §4.1); "
-            "'barrier' (porta/gate da Eq. 5.1') ainda não está ligado aos "
-            "treinadores offline (exige re-scoring do dataset, §6.2). "
+            "com lambda * custo hinge; 'safe_iql' treina críticos de custo "
+            "Qc1/Qc2/Vc e aplica filtro seguro na inferência; 'barrier' aplica "
+            "a porta da Eq. 5.1' sobre os componentes de energia. "
             "Default 'none' mantém a Eq. (2)."
         ),
     )
+    parser.add_argument(
+        "--gate-window",
+        type=int,
+        default=10,
+        help="Janela móvel W da porta do modo 'barrier' (indicações; default 10).",
+    )
+    parser.add_argument(
+        "--gate-temperature",
+        type=float,
+        default=None,
+        help="Temperatura T da porta suave do modo 'barrier' (None = porta dura).",
+    )
+    parser.add_argument(
+        "--qos-cost-critic",
+        action="store_true",
+        help="Ativa críticos de custo Qc1/Qc2/Vc + filtro seguro em IQL.",
+    )
+    parser.add_argument(
+        "--qos-cost-tau",
+        type=float,
+        default=0.3,
+        help="Expectile inferior dos críticos de custo no Safe-IQL (default 0.3).",
+    )
+    parser.add_argument(
+        "--no-safe-action-filter",
+        dest="safe_action_filter",
+        action="store_false",
+        help="Desabilita o filtro seguro em act() no Safe-IQL.",
+    )
+    parser.set_defaults(safe_action_filter=True)
     parser.add_argument(
         "--qos-throughput-min",
         type=float,
         default=None,
         help=(
             "τ_SLA: throughput mínimo médio por indicação, em bytes crus "
-            "(design §2.1 recomenda 53680 = 70%% de μ_AO)."
+            "(derivado do Always-On por scripts/deriva_valores.py; sem padrão)."
         ),
     )
     parser.add_argument(
         "--qos-rlf-max",
         type=float,
         default=None,
-        help="ε: máximo de UEs em RLF por indicação (design §2.1: p95 do AO = 14).",
+        help="ε: máximo de UEs em RLF por indicação (derivado das linhas de base; sem padrão).",
     )
     parser.add_argument(
         "--qos-throughput-scale",
         type=float,
         default=None,
-        help="Escala S_ρ do hinge (default: max(τ_SLA, 1); design §2.1: μ_AO = 76686).",
+        help="Escala S_ρ do hinge (default: max(τ_SLA, 1)).",
     )
     parser.add_argument(
         "--qos-rlf-scale",
@@ -348,22 +397,42 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
     cmdp_mode = getattr(args, "cmdp_mode", "none")
     qos_kwargs: Dict[str, Any] = {}
     if cmdp_mode == "barrier":
-        raise ValueError(
-            "--cmdp-mode barrier (porta/gate da Eq. 5.1') ainda não está "
-            "ligado aos treinadores offline: exige o re-scoring do dataset "
-            "com raw_components (design §6.2). Use --cmdp-mode lagrangian."
-        )
-    if cmdp_mode == "lagrangian":
+        if args.qos_throughput_min is None:
+            raise ValueError(
+                "--cmdp-mode barrier exige --qos-throughput-min (tau_SLA em "
+                "bytes crus do ns-3 para a porta da Eq. 5.1')."
+            )
+        if getattr(args, "gate_window", 10) < 1:
+            raise ValueError("--gate-window deve ser >= 1.")
+        if (
+            getattr(args, "gate_temperature", None) is not None
+            and float(args.gate_temperature) <= 0.0
+        ):
+            raise ValueError("--gate-temperature deve ser > 0 quando fornecido.")
+        if args.algo == "ppo" and getattr(args, "offline_algo", "auto") == "replay":
+            raise ValueError(
+                "--cmdp-mode barrier com --offline-algo replay (SB3 PPO) "
+                "ainda não está implementado; use o IQL discreto (default) ou "
+                "--algo rem_dqn."
+            )
+    elif cmdp_mode in ("lagrangian", "safe_iql"):
         if args.qos_throughput_min is None and args.qos_rlf_max is None:
             raise ValueError(
-                "--cmdp-mode lagrangian exige --qos-throughput-min e/ou "
+                f"--cmdp-mode {cmdp_mode} exige --qos-throughput-min e/ou "
                 "--qos-rlf-max (τ_SLA / ε em unidades cruas do ns-3)."
             )
         if args.algo == "ppo" and getattr(args, "offline_algo", "auto") == "replay":
             raise ValueError(
-                "--cmdp-mode lagrangian com --offline-algo replay (SB3 PPO) "
+                f"--cmdp-mode {cmdp_mode} com --offline-algo replay (SB3 PPO) "
                 "ainda não está implementado (wrapper §8.1-A5 do design); "
                 "use o IQL discreto (default) ou --algo rem_dqn."
+            )
+        use_cost_critic = cmdp_mode == "safe_iql" or bool(
+            getattr(args, "qos_cost_critic", False)
+        )
+        if use_cost_critic and args.algo != "ppo":
+            raise ValueError(
+                "Safe-IQL / --qos-cost-critic é suportado apenas com --algo ppo (IQL)."
             )
         qos_kwargs = {
             "qos_throughput_min": args.qos_throughput_min,
@@ -375,6 +444,13 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
             "qos_lambda_max": args.qos_lambda_max,
             "qos_tolerance": args.qos_tolerance,
         }
+        if args.algo == "ppo":
+            qos_kwargs["use_cost_critic"] = use_cost_critic
+            if use_cost_critic:
+                qos_kwargs["cost_tau"] = float(getattr(args, "qos_cost_tau", 0.3))
+                qos_kwargs["safe_action_filter"] = bool(
+                    getattr(args, "safe_action_filter", True)
+                )
 
     offline_algo = getattr(args, "offline_algo", "auto")
     if offline_algo == "auto":
@@ -416,6 +492,24 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
                 "Use --no-apply-reward-config to silence this note."
             )
 
+    if cmdp_mode == "barrier":
+        dataset = dataset.with_barrier_rewards(
+            paper_agent,
+            tau_sla=float(args.qos_throughput_min),
+            gate_window=int(getattr(args, "gate_window", 10)),
+            gate_temperature=getattr(args, "gate_temperature", None),
+        )
+        print(
+            f"Barrier rewards rescored (tau_sla={args.qos_throughput_min}, "
+            f"window={getattr(args, 'gate_window', 10)}, "
+            f"T={getattr(args, 'gate_temperature', None)}, "
+            f"gate_open_frac={dataset.metadata.get('barrier_gate_open_fraction', 0.0):.3f})."
+        )
+
+    obs_dim = int(dataset.observations.shape[1])
+    state_variant = str(dataset.metadata.get("state_variant", "full"))
+    state_calibration_file = dataset.metadata.get("state_calibration_file")
+
     verbose = 0 if args.quiet else 1
 
     if args.algo == "ppo" and offline_algo == "iql":
@@ -429,6 +523,7 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
             ) from exc
         hidden_dims = _parse_hidden_dims(args.hidden_dims)
         iql_config = IQLConfig(
+            obs_dim=obs_dim,
             hidden_dims=hidden_dims or (256, 256),
             gamma=args.gamma,
             lr=args.iql_lr,
@@ -436,9 +531,15 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
             beta=args.iql_beta,
             max_weight=args.iql_max_weight,
             target_update=args.iql_target_update,
+            policy_weight_decay=float(getattr(args, "policy_weight_decay", 1e-4)),
+            policy_entropy_coef=float(getattr(args, "policy_entropy_coef", 0.0)),
             batch_size=args.batch_size,
             device=args.device,
             seed=args.seed,
+            state_variant=state_variant,
+            state_calibration_file=(
+                str(state_calibration_file) if state_calibration_file else None
+            ),
             **qos_kwargs,
         )
         summary = train_iql(
@@ -451,6 +552,7 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
             eval_freq=args.eval_freq,
             patience=args.patience,
             min_timesteps=args.min_timesteps,
+            early_stop=bool(getattr(args, "early_stop", True)),
             val_fraction=args.val_fraction,
             seed=args.seed,
             log_freq=args.log_freq,
@@ -495,6 +597,7 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
             ) from exc
         hidden_dims = _parse_hidden_dims(args.hidden_dims)
         agent_config = REMDQNConfig(
+            obs_dim=obs_dim,
             k_heads=args.k_heads,
             hidden_dims=hidden_dims or (512, 512, 256),
             cql_alpha=args.cql_alpha,
@@ -507,6 +610,10 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
             epsilon_decay_steps=args.epsilon_decay_steps,
             device=args.device,
             seed=args.seed,
+            state_variant=state_variant,
+            state_calibration_file=(
+                str(state_calibration_file) if state_calibration_file else None
+            ),
             **qos_kwargs,
         )
         summary = train_rem_dqn(
@@ -526,6 +633,12 @@ def _run(args: argparse.Namespace) -> Dict[str, Any]:
         )
 
     summary["offline_algo"] = offline_algo
+    summary["cmdp_mode"] = cmdp_mode
+    if cmdp_mode == "barrier":
+        summary["barrier"] = dataset.metadata.get("barrier")
+        summary["barrier_gate_open_fraction"] = dataset.metadata.get(
+            "barrier_gate_open_fraction"
+        )
     _augment_and_write_summary(output_dir, paper_agent, summary)
     summary["output_dir"] = str(output_dir)
     return summary
