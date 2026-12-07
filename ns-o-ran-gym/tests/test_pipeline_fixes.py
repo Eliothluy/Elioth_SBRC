@@ -462,3 +462,49 @@ def test_summarize_tierM_paired_seed_deltas_and_tab_i_labels(tmp_path, monkeypat
     table = "\n".join(stm.section_eval_tab_i({}, ref))
     assert "| PPO-1 | 0 | 2 |" in table
     assert "| +0.0 ± 0.0 | +20.0 ± 0.0 |" in table
+
+
+def test_tier_m_progresso_counts_phase1_and_phase2_unique_jobs(tmp_path, capsys):
+    import tier_m_progresso as tmp_mod
+
+    ds = tmp_path / "dataset_runs"
+
+    def make_run(rel: str, lines: int, with_db: bool = True) -> None:
+        run_dir = ds / rel
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "bsState.txt").write_text("h\n" * lines, encoding="utf-8")
+        if with_db:
+            (run_dir / "database.db").write_text("", encoding="utf-8")
+
+    # 1. Phase-1 depth-2 complete job + older aborted attempt -> 1 complete, 0 partial
+    make_run("keep_seed1000/u0", lines=120, with_db=True)
+    make_run("keep_seed1000/u1", lines=705, with_db=True)
+
+    # 2. Phase-2 depth-3 complete jobs (uniform and xi) -> 2 more complete
+    make_run("static/static_4_2_0_1_seed4000/u1", lines=708, with_db=True)
+    make_run("dynamic_xi1/dynamic_3_2_0_2_seed5100/u1", lines=708, with_db=True)
+
+    # 3. Incomplete job with two partial attempts -> 1 partial
+    make_run("random_seed2033/u1", lines=113, with_db=True)
+    make_run("random_seed2033/u2", lines=113, with_db=True)
+
+    # 4. Job with >= 700 lines in bsState.txt but missing database.db -> 1 partial
+    make_run("random_seed2034/u1", lines=705, with_db=False)
+
+    # 5. Archived run under '_' directory -> ignored
+    make_run("_abortados/old_seed1/u1", lines=705, with_db=True)
+
+    counts = tmp_mod.contar_progresso(tmp_path)
+    assert counts["completos"] == 3
+    assert counts["parciais"] == 2
+
+    planejados = counts["planejados"]
+    rc1 = tmp_mod.main(["--raiz", str(tmp_path)])
+    assert rc1 == 0
+    out1 = capsys.readouterr().out.strip()
+    assert out1 == f"completos=3 parciais=2 planejados={planejados}"
+
+    rc2 = tmp_mod.main(["--raiz", str(tmp_path), "--campo", "completos"])
+    assert rc2 == 0
+    out2 = capsys.readouterr().out.strip()
+    assert out2 == "3"

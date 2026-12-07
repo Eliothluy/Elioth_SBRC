@@ -89,12 +89,37 @@ fake datalakes (`setup_sim=False`) are fine: they test code, not results.
   (`collect_dataset_campaign.py --workers 3`, PID in `dataset_runs.pid`). It then
   redoes the crashed baseline under gdb, runs the 5 BEAM evaluations (1 slot),
   restarts the collection with 4 workers plus a second pass for runs that crash,
-  builds the dataset, trains and evaluates Table I (42 live runs) and the CMDP grid
-  (54 trainings, 54 live runs, 4 per lot), and writes the summary
-  (`scripts/summarize_tierM.py`). A run folder's direction can be checked from its
+  builds the dataset, trains and evaluates Table I (18 trainings, 42 live runs) and
+  the CMDP grid (69 trainings, 81 live runs; 4 live runs at a time), and writes the
+  summary (`scripts/summarize_tierM.py`). A run folder's direction can be checked from its
   traces: in a case-4 run `UlE2PdcpStats*.txt` carries far more bytes than
   `DlE2PdcpStats*.txt`; in a case-5 run it is the reverse, and the ns-3 banner in
   `stderr` reads `traffic Model 5`.
+- **Tier M outcome (2026-12-06).** The collection ended with **496 of 508 runs**
+  (97.6%; the chain's gate is 97%), 49,104 transitions in
+  `dataset_tierM_final.npz` (85 features) and `dataset_tierM_compact70.npz`, split
+  447 train / 49 validation episodes (`final_split.json`), reward and state
+  calibration fitted on the training half only. The other 12 runs abort
+  deterministically in ns-3 at the same simulated instant on every retry, all under
+  sleep policies (evidence for F3, and a selection effect to report): 10 in the TCP
+  SACK scoreboard of `src/internet/model/tcp-tx-buffer.cc` (`NS_ASSERT` at line 824
+  `!(*item_it)->m_lost`, at line 877 `(*(m_sentList.begin()))->m_sacked == false`,
+  and the counter checks `m_sackedOut + m_lostOut <= m_sentSize` / `m_sentSize >=
+  m_sackedOut + m_lostOut`), 2 in `EpcX2::DoSendHandoverRequest` (`epc-x2.cc:1273`,
+  "Missing infos for targetCellId = 1", 4 ms after the controller turns a cell ON).
+  They are seeds 2033, 3003, 3032, 3037, 3075, 4007, 4031, 4032, 5031, 5100, 5104
+  and 5111. None is the fixed `Buffer::AddAtEnd` abort.
+- **Checkpoints are the 10,000-step ones in all 87 trainings.** The protocol's
+  minimum (10,000 steps) is also the first validation point, and the validation loss
+  only rises afterwards, so every training early-stopped at 50,000 steps with its
+  first checkpoint selected. For offline gradient steps on 44k transitions that is
+  already past the optimum (PPO-2 seed 0: validation loss 1.93 at 2,000 steps vs
+  4.57 at 10,000). It changes individual actions, not the aggregate policy: the
+  1,000-step and 10,000-step PPO-2 models pick the same action on 81.5% of 4,000
+  real states (79.1% for DQN, 3,000 vs 10,000 steps) and both track the dataset's
+  action distribution (all-ON 14–18% vs 15%; ≈4.4–4.6 cells ON). Diagnostic runs
+  are in `examples/output/dl_v2/training/_diagnostico_grade_fina/`. Say so when
+  the base-paper agents are described.
 
 ## Layout and repository boundaries
 
@@ -374,7 +399,7 @@ tree of that one job. **The campaign is kept alive by
 4 minutes after boot (installed on 2026-11-30, after two reboots on 28/11 left the
 machine idle for ~49 h). It relaunches the Tier M collector (4 workers) and
 `chain_relanche2.sh` whenever they are dead, unless `examples/output/dl_v2/PAUSAR`
-exists (deliberate stop), or the chain logged `: fim`, or it logged `cadeia parada`
+exists (deliberate stop), or the chain logged `fim`, or it logged `cadeia parada`
 (a failed step: a human decides). Detached runners and in-session sentinels die with
 the machine; the zelador is the only mechanism that survives a reboot. To stop the
 campaign on purpose: `touch examples/output/dl_v2/PAUSAR`, then kill the chain and
@@ -383,6 +408,19 @@ the collector's session. To resume: delete the file and run `bash scripts/zelado
 build needs `cmake`/`ninja` from `~/.local/bin`. Results are aggregated only
 by `examples/compare_runs.py` (model D1 watts + PDCP latency p95 in ms —
 `DRB.PdcpSduDelayDl` from `cu-up-cell-*.txt`, 6,237 samples per complete run).
+**A step is done only when its outputs are there by content, never because a
+command said 0.** On 06/12 `scripts/relanche_avalia.sh` redirected each
+evaluation's output into a folder that did not exist: the redirection failed, the
+command never ran, and `say "... exit=$?"` printed 0 because `$?` was the status
+of the `$(basename ...)` substitution next to it. The chain discarded that
+script's stderr, printed `(0 na seed 555)` and still marked the step done: 123
+live evaluations "finished" in 7 minutes and the machine idled for ~45 h. Save
+the status in a variable (`rc=$?`) before any command substitution, create the
+directories you redirect into, keep the runner's stderr in a log, and count
+finished work the way the collection does (`bsState.txt` with ≥ 700 lines).
+Live evaluations keep 4 slots busy with a pool rather than waiting for a lot.
+The same day the zelador relaunched the finished chain 122 times because it
+looked for `: fim` while the chain logs `] fim`.
 
 
 ### The example scripts (`ns-o-ran-gym/examples/`)

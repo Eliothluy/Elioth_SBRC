@@ -46,7 +46,10 @@ if [ -f "$R/PAUSAR" ]; then exit 0; fi
 if [ ! -f "$LOGS/relanche.log" ]; then exit 0; fi
 
 ultima=$(grep '^\[relanche ' "$LOGS/relanche.log" | tail -n 1)
+# A cadeia termina com a linha "[relanche ...] fim". Até 07/12/2026 o padrão era só
+# ": fim": nunca casava, e o zelador religava a cadeia a cada 10 min (122 vezes num dia).
 case "$ultima" in
+  *"] fim"*) exit 0 ;;
   *": fim"*) exit 0 ;;
   *"cadeia parada"*) exit 0 ;;
 esac

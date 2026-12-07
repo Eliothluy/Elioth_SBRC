@@ -96,6 +96,17 @@ if ! ok 3_coleta; then
 fi
 
 # ---- D: resto da cadeia ------------------------------------------------------
+# Avaliações concluídas por conteúdo: pastas de run (<pasta>/<uuid>/) com o
+# bsState.txt inteiro (≥ 700 linhas), o mesmo critério da coleta.
+contar_avaliacoes() {
+  local n=0 f
+  for f in "$1"/*/*/bsState.txt; do
+    [ -f "$f" ] || continue
+    [ "$(wc -l < "$f")" -ge 700 ] && n=$((n + 1))
+  done
+  echo "$n"
+}
+
 if ! ok 4_dataset; then
   say "D: montagem do dataset"
   bash scripts/relanche_constroi_dataset.sh $R > "$LOGS/4_dataset.log" 2>&1 || parar 4_dataset
@@ -113,10 +124,16 @@ if ! ok 5a_tabela_i; then
 fi
 
 if ! ok 5b_tabela_i_eval; then
-  say "D: avaliações ao vivo da Tabela I (4 por lote)"
+  say "D: avaliações ao vivo da Tabela I (42, 4 por vez)"
   $PY scripts/relanche_filas.py tabela-i $R > /dev/null || parar 5b_tabela_i_eval
-  bash scripts/relanche_avalia.sh $R/fila_tabela_i.txt 5b_tabela_i_eval > /dev/null 2>&1
-  say "D: avaliações da Tabela I exit=$? ($(grep -l 'Exit status: 0' $R/eval/tabela_i_tierM/*_s0_r555.time 2>/dev/null | wc -l) na seed 555)"
+  # 07/12/2026: a saída do script era descartada e a etapa era marcada sem conferir;
+  # em 06/12 as 42 avaliações "terminaram" em 2 min sem rodar. Agora a saída fica no
+  # log e a etapa só passa com pelo menos 80% das avaliações completas por conteúdo.
+  bash scripts/relanche_avalia.sh $R/fila_tabela_i.txt 5b_tabela_i_eval > "$LOGS/5b_tabela_i_eval.saida" 2>&1
+  rc=$?
+  n=$(contar_avaliacoes $R/eval/tabela_i_tierM)
+  say "D: avaliações da Tabela I: $n/42 completas por conteúdo (exit=$rc)"
+  [ "$n" -ge 34 ] || parar 5b_tabela_i_eval
   marcar 5b_tabela_i_eval
 fi
 
@@ -130,10 +147,14 @@ if ! ok 6a_cmdp_treino; then
 fi
 
 if ! ok 6b_cmdp_eval; then
-  say "D: avaliações ao vivo do CMDP (4 por lote)"
+  say "D: avaliações ao vivo do CMDP (81, 4 por vez)"
   $PY scripts/relanche_filas.py cmdp $R > /dev/null || parar 6b_cmdp_eval
-  bash scripts/relanche_avalia.sh $R/fila_cmdp.txt 6b_cmdp_eval > /dev/null 2>&1
-  say "D: avaliações do CMDP exit=$?"
+  # Mesma conferência da Tabela I (07/12/2026): saída no log e 80% completas por conteúdo.
+  bash scripts/relanche_avalia.sh $R/fila_cmdp.txt 6b_cmdp_eval > "$LOGS/6b_cmdp_eval.saida" 2>&1
+  rc=$?
+  n=$(contar_avaliacoes $R/eval/cmdp_live)
+  say "D: avaliações do CMDP: $n/81 completas por conteúdo (exit=$rc)"
+  [ "$n" -ge 65 ] || parar 6b_cmdp_eval
   marcar 6b_cmdp_eval
 fi
 
